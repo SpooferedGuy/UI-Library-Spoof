@@ -9,7 +9,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 --==============================================
 -- PASTA DA LIBRARY
 --==============================================
-local LIBRARY_FOLDER = "Spoof-Hub"
+local LIBRARY_FOLDER = ".Spoof-Hub"
 
 local function ensureFolder()
     if type(makefolder) == "function" and type(isfolder) == "function" then
