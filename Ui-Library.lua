@@ -32,7 +32,7 @@ local DEFAULT_CONFIG = {
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
     OrbitRadius = 38,
-    OrbitOffsetX = -7, -- desloca o centro da órbita 12 pixels para a esquerda
+    OrbitOffsetX = -7,
     OrbitSpeed = 3,
     OrbitIconSize = 45,
     Width = 520,
@@ -103,10 +103,8 @@ local function carregarIcone(url, fileName)
 
     if ok and resultado then
         return resultado
-    else
-        warn("[UILibrary] Falha ao carregar imagem: " .. tostring(rawUrl) .. " -> " .. tostring(resultado))
-        return nil
     end
+    return nil
 end
 
 DEFAULT_CONFIG.IconImage = carregarIcone(DEFAULT_CONFIG.IconImage, "ui_icon.png")
@@ -286,10 +284,7 @@ local function Build(userConfig)
             end
             if value ~= nil then
                 RuntimeConfig[key] = value
-                local ok, err = pcall(setter, value)
-                if not ok then
-                    warn("[UILibrary] Erro ao aplicar configuração em '" .. tostring(key) .. "': " .. tostring(err))
-                end
+                pcall(setter, value)
             end
         end
         ApplyingProfile = false
@@ -307,6 +302,43 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
+    --==============================================
+    -- AUTO EXECUTE
+    --==============================================
+    local AUTOEXEC_FOLDER = LIBRARY_FOLDER .. "/autoexec"
+    if type(makefolder) == "function" and type(isfolder) == "function" then
+        if not isfolder(AUTOEXEC_FOLDER) then
+            pcall(makefolder, AUTOEXEC_FOLDER)
+        end
+    end
+
+    local AutoExecFile = LIBRARY_FOLDER .. "/" .. tostring(CONFIG.ScriptName or "CustomUILibrary") .. "_autoexec.json"
+
+    local AutoExecData = loadSavedConfig(AutoExecFile)
+    AutoExecData.Enabled = AutoExecData.Enabled == true
+    AutoExecData.ScriptPath = tostring(AutoExecData.ScriptPath or "")
+
+    local function saveAutoExec()
+        saveConfig(AutoExecFile, AutoExecData)
+    end
+
+    local function runAutoExec(force)
+        if not force and not AutoExecData.Enabled then return end
+        if AutoExecData.ScriptPath == "" then return end
+        if type(isfile) ~= "function" or type(readfile) ~= "function" then return end
+        if not isfile(AutoExecData.ScriptPath) then return end
+
+        local ok, content = pcall(readfile, AutoExecData.ScriptPath)
+        if not ok or type(content) ~= "string" or content == "" then return end
+
+        local fn = loadstring(content)
+        if not fn then return end
+
+        pcall(fn)
+    end
+
+    task.defer(function() runAutoExec(false) end)
+
     local ScreenGui = new("ScreenGui", {
         Name = CONFIG.ScriptName,
         ResetOnSpawn = false,
@@ -317,7 +349,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE (MAIOR, SEM FUNDO, SÓ IMAGEM)
+    -- BOTÃO FLUTUANTE
     --==============================================
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -334,12 +366,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ORBE (imagem orbitando o botão)
-    --  - O pivô NÃO gira; o ícone é posicionado em coordenadas polares.
-    --  - O ícone permanece sempre em pé (Rotation = 0).
-    --  - Loop roda SEMPRE, independente da UI aberta/fechada.
-    --  - Otimizações: Heartbeat, só atualiza com mudança >= 0.5°,
-    --    sync de posição só no drag.
+    -- ORBE
     --==============================================
     local OrbitController = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
@@ -349,30 +376,30 @@ local function Build(userConfig)
         local speed = tonumber(CONFIG.OrbitSpeed) or 3
         if speed <= 0 then speed = 3 end
 
-local orbitPivot = new("Frame", {
-    Parent = ScreenGui,
-    Size = ToggleButton.Size,
-    Position = ToggleButton.Position,
-    AnchorPoint = Vector2.new(0, 0),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ZIndex = 102,          -- ← era 99, agora 102 (acima do botão = 100)
-    ClipsDescendants = false,
-})
+        local orbitPivot = new("Frame", {
+            Parent = ScreenGui,
+            Size = ToggleButton.Size,
+            Position = ToggleButton.Position,
+            AnchorPoint = Vector2.new(0, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 102,
+            ClipsDescendants = false,
+        })
 
-local orbitIcon = new("ImageLabel", {
-    Parent = orbitPivot,
-    Size = UDim2.fromOffset(iconSize, iconSize),
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.new(0.5, 0, 0.5, -radius),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Image = CONFIG.OrbitImage,
-    ImageColor3 = Color3.fromRGB(255, 255, 255),
-    ImageTransparency = 0,
-    ScaleType = Enum.ScaleType.Fit,
-    ZIndex = 103,          -- ← era 101, agora 103 (acima do pivô)
-})
+        local orbitIcon = new("ImageLabel", {
+            Parent = orbitPivot,
+            Size = UDim2.fromOffset(iconSize, iconSize),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, -radius),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Image = CONFIG.OrbitImage,
+            ImageColor3 = Color3.fromRGB(255, 255, 255),
+            ImageTransparency = 0,
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 103,
+        })
 
         local function syncOrbit()
             orbitPivot.Position = ToggleButton.Position
@@ -544,7 +571,6 @@ local orbitIcon = new("ImageLabel", {
                 end
             end)
         end
-        -- A órbita NÃO é pausada aqui: continua girando sempre.
     end
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
@@ -779,10 +805,7 @@ local orbitIcon = new("ImageLabel", {
                 switch.BackgroundColor3 = state and THEME.Accent or THEME.Tertiary
                 knob.Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.fromOffset(3, 3)
                 if callback then
-                    local ok, err = pcall(callback, state)
-                    if not ok then
-                        warn("[UILibrary] Erro no callback do toggle '" .. tostring(text) .. "': " .. tostring(err))
-                    end
+                    pcall(callback, state)
                 end
             end
 
@@ -796,10 +819,7 @@ local orbitIcon = new("ImageLabel", {
                 })
                 saveValue(configKey, state)
                 if callback then
-                    local ok, err = pcall(callback, state)
-                    if not ok then
-                        warn("[UILibrary] Erro no callback do toggle '" .. tostring(text) .. "': " .. tostring(err))
-                    end
+                    pcall(callback, state)
                 end
             end)
 
@@ -812,10 +832,7 @@ local orbitIcon = new("ImageLabel", {
                 local initialState = state
                 task.defer(function()
                     if state == initialState then
-                        local ok, err = pcall(callback, initialState)
-                        if not ok then
-                            warn("[UILibrary] Erro ao inicializar toggle '" .. tostring(text) .. "': " .. tostring(err))
-                        end
+                        pcall(callback, initialState)
                     end
                 end)
             end
@@ -1186,6 +1203,36 @@ local orbitIcon = new("ImageLabel", {
         end
     )
 
+    --==============================================
+    -- AUTO EXECUTE (botões)
+    --==============================================
+    local AutoExecButton
+    AutoExecButton = SettingsAPI.AddButton(
+        AutoExecData.Enabled and "Auto Execute: ON" or "Auto Execute: OFF",
+        function()
+            AutoExecData.Enabled = not AutoExecData.Enabled
+            saveAutoExec()
+            AutoExecButton.Text = AutoExecData.Enabled and "Auto Execute: ON" or "Auto Execute: OFF"
+            if AutoExecData.Enabled then
+                runAutoExec(true)
+            end
+        end
+    )
+
+    local AutoExecPathBox = SettingsAPI.AddInput(
+        "Auto Execute Script Path",
+        "Ex: Spoof-Hub/autoexec/myhub.lua",
+        function(text)
+            AutoExecData.ScriptPath = tostring(text or "")
+            saveAutoExec()
+        end
+    )
+    AutoExecPathBox.Text = AutoExecData.ScriptPath
+
+    SettingsAPI.AddButton("Run Auto Execute Now", function()
+        runAutoExec(true)
+    end)
+
     SettingsAPI.AddButton("Disable All Settings", function()
         ApplyingProfile = true
         for key, setter in pairs(ControlRegistry) do
@@ -1281,6 +1328,22 @@ local orbitIcon = new("ImageLabel", {
             end
             table.sort(names)
             return names
+        end,
+
+        -- API de Auto Execute exposta
+        SetAutoExec = function(enabled, path)
+            if type(enabled) == "boolean" then
+                AutoExecData.Enabled = enabled
+            end
+            if type(path) == "string" then
+                AutoExecData.ScriptPath = path
+            end
+            saveAutoExec()
+            AutoExecButton.Text = AutoExecData.Enabled and "Auto Execute: ON" or "Auto Execute: OFF"
+            AutoExecPathBox.Text = AutoExecData.ScriptPath
+        end,
+        RunAutoExec = function()
+            runAutoExec(true)
         end,
     }
 end
