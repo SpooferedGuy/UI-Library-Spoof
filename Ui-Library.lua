@@ -32,7 +32,7 @@ local DEFAULT_CONFIG = {
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
     OrbitRadius = 38,
-    OrbitOffsetX = -7, -- desloca o centro da órbita 12 pixels para a esquerda
+    OrbitOffsetX = -7,
     OrbitSpeed = 3,
     OrbitIconSize = 45,
     Width = 520,
@@ -103,10 +103,8 @@ local function carregarIcone(url, fileName)
 
     if ok and resultado then
         return resultado
-    else
-        warn("[UILibrary] Falha ao carregar imagem: " .. tostring(rawUrl) .. " -> " .. tostring(resultado))
-        return nil
     end
+    return nil
 end
 
 DEFAULT_CONFIG.IconImage = carregarIcone(DEFAULT_CONFIG.IconImage, "ui_icon.png")
@@ -286,10 +284,7 @@ local function Build(userConfig)
             end
             if value ~= nil then
                 RuntimeConfig[key] = value
-                local ok, err = pcall(setter, value)
-                if not ok then
-                    warn("[UILibrary] Erro ao aplicar configuração em '" .. tostring(key) .. "': " .. tostring(err))
-                end
+                pcall(setter, value)
             end
         end
         ApplyingProfile = false
@@ -317,7 +312,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE (MAIOR, SEM FUNDO, SÓ IMAGEM)
+    -- BOTÃO FLUTUANTE
     --==============================================
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -334,12 +329,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ORBE (imagem orbitando o botão)
-    --  - O pivô NÃO gira; o ícone é posicionado em coordenadas polares.
-    --  - O ícone permanece sempre em pé (Rotation = 0).
-    --  - Loop roda SEMPRE, independente da UI aberta/fechada.
-    --  - Otimizações: Heartbeat, só atualiza com mudança >= 0.5°,
-    --    sync de posição só no drag.
+    -- ORBE
     --==============================================
     local OrbitController = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
@@ -349,30 +339,30 @@ local function Build(userConfig)
         local speed = tonumber(CONFIG.OrbitSpeed) or 3
         if speed <= 0 then speed = 3 end
 
-local orbitPivot = new("Frame", {
-    Parent = ScreenGui,
-    Size = ToggleButton.Size,
-    Position = ToggleButton.Position,
-    AnchorPoint = Vector2.new(0, 0),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ZIndex = 102,          -- ← era 99, agora 102 (acima do botão = 100)
-    ClipsDescendants = false,
-})
+        local orbitPivot = new("Frame", {
+            Parent = ScreenGui,
+            Size = ToggleButton.Size,
+            Position = ToggleButton.Position,
+            AnchorPoint = Vector2.new(0, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 102,
+            ClipsDescendants = false,
+        })
 
-local orbitIcon = new("ImageLabel", {
-    Parent = orbitPivot,
-    Size = UDim2.fromOffset(iconSize, iconSize),
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.new(0.5, 0, 0.5, -radius),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Image = CONFIG.OrbitImage,
-    ImageColor3 = Color3.fromRGB(255, 255, 255),
-    ImageTransparency = 0,
-    ScaleType = Enum.ScaleType.Fit,
-    ZIndex = 103,          -- ← era 101, agora 103 (acima do pivô)
-})
+        local orbitIcon = new("ImageLabel", {
+            Parent = orbitPivot,
+            Size = UDim2.fromOffset(iconSize, iconSize),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, -radius),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Image = CONFIG.OrbitImage,
+            ImageColor3 = Color3.fromRGB(255, 255, 255),
+            ImageTransparency = 0,
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 103,
+        })
 
         local function syncOrbit()
             orbitPivot.Position = ToggleButton.Position
@@ -485,6 +475,75 @@ local orbitIcon = new("ImageLabel", {
         tween(SettingsBtn, 0.15, { BackgroundColor3 = THEME.Tertiary })
     end)
 
+    --==============================================
+    -- BOTÃO DE PESQUISA
+    --==============================================
+    local SearchBtn = new("TextButton", {
+        Parent = Topbar,
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.new(1, -86, 0, 4),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.FontBold,
+        Text = "🔍",
+        TextColor3 = THEME.Text,
+        TextSize = 14,
+        AutoButtonColor = false,
+    })
+    corner(SearchBtn, 6)
+
+    SearchBtn.MouseEnter:Connect(function()
+        tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Accent })
+    end)
+    SearchBtn.MouseLeave:Connect(function()
+        tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Tertiary })
+    end)
+
+    -- Painel de pesquisa
+    local SearchPanel = new("Frame", {
+        Parent = Main,
+        Size = UDim2.new(1, 0, 0, 0),
+        Position = UDim2.fromOffset(0, 32),
+        BackgroundColor3 = THEME.Secondary,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Visible = false,
+        ZIndex = 8,
+    })
+    corner(SearchPanel, 0)
+
+    local SearchBox = new("TextBox", {
+        Parent = SearchPanel,
+        Size = UDim2.new(1, -48, 0, 28),
+        Position = UDim2.fromOffset(10, 6),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.Font,
+        PlaceholderText = "Search functions...",
+        PlaceholderColor3 = THEME.SubText,
+        Text = "",
+        TextColor3 = THEME.Text,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ClearTextOnFocus = false,
+        ZIndex = 9,
+    })
+    corner(SearchBox, 6); padding(SearchBox, 6)
+
+    local SearchClose = new("TextButton", {
+        Parent = SearchPanel,
+        Size = UDim2.fromOffset(20, 20),
+        Position = UDim2.new(1, -28, 0, 10),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Font = CONFIG.FontBold,
+        Text = "✕",
+        TextColor3 = THEME.SubText,
+        TextSize = 13,
+        AutoButtonColor = false,
+        ZIndex = 9,
+    })
+
     -- Sidebar
     local Sidebar = new("ScrollingFrame", {
         Parent = Main,
@@ -544,7 +603,6 @@ local orbitIcon = new("ImageLabel", {
                 end
             end)
         end
-        -- A órbita NÃO é pausada aqui: continua girando sempre.
     end
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
@@ -617,6 +675,99 @@ local orbitIcon = new("ImageLabel", {
     --==============================================
     local Tabs = {}
 
+    -- Offset dinâmico de páginas (para a barra de pesquisa)
+    local PageOffset = 0
+    local function adjustPageOffsets(offset)
+        PageOffset = offset
+        Sidebar.Position = UDim2.fromOffset(0, 32 + offset)
+        Sidebar.Size = UDim2.new(0, 130, 1, -32 - offset)
+        Container.Position = UDim2.fromOffset(130, 32 + offset)
+        Container.Size = UDim2.new(1, -130, 1, -32 - offset)
+        for _, t in ipairs(Tabs) do
+            t.page.Position = UDim2.fromOffset(0, 0)
+            t.page.Size = UDim2.fromScale(1, 1)
+        end
+    end
+
+    local function applySearchFilter(query)
+        query = tostring(query or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        local activePage
+        for _, t in ipairs(Tabs) do
+            if t.page.Visible then activePage = t.page; break end
+        end
+        if not activePage then return end
+
+        for _, child in ipairs(activePage:GetChildren()) do
+            if child:IsA("GuiObject")
+                and not child:IsA("UIListLayout")
+                and not child:IsA("UIPadding")
+                and not child:IsA("UICorner")
+                and not child:IsA("UIStroke") then
+                local matchText = ""
+                if child:IsA("TextLabel") or child:IsA("TextButton") then
+                    matchText = child.Text or ""
+                elseif child:IsA("Frame") then
+                    local label = child:FindFirstChildOfClass("TextLabel")
+                        or child:FindFirstChildOfClass("TextButton")
+                    if label then matchText = label.Text or "" end
+                    if matchText == "" then
+                        local box = child:FindFirstChildOfClass("TextBox")
+                        if box then matchText = box.Text or "" end
+                    end
+                end
+                if query == "" then
+                    child.Visible = true
+                else
+                    child.Visible = matchText:lower():find(query, 1, true) ~= nil
+                end
+            end
+        end
+    end
+
+    local SearchOpen = false
+    local SEARCH_HEIGHT = 40
+
+    local function openSearch()
+        if SearchOpen then return end
+        SearchOpen = true
+        SearchPanel.Visible = true
+        tween(SearchPanel, 0.2, { Size = UDim2.new(1, 0, 0, SEARCH_HEIGHT) })
+        adjustPageOffsets(SEARCH_HEIGHT)
+        SearchBox:CaptureFocus()
+    end
+
+    local function closeSearch()
+        if not SearchOpen then return end
+        SearchOpen = false
+        tween(SearchPanel, 0.2, { Size = UDim2.new(1, 0, 0, 0) })
+        adjustPageOffsets(0)
+        task.delay(0.21, function()
+            if not SearchOpen then
+                SearchPanel.Visible = false
+                SearchBox.Text = ""
+                applySearchFilter("")
+            end
+        end)
+    end
+
+    SearchBtn.MouseButton1Click:Connect(function()
+        if SearchOpen then closeSearch() else openSearch() end
+    end)
+    SearchClose.MouseButton1Click:Connect(closeSearch)
+
+    SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        applySearchFilter(SearchBox.Text)
+    end)
+
+    SearchBox.FocusLost:Connect(function()
+        if SearchBox.Text == "" then
+            applySearchFilter("")
+        end
+    end)
+
+    --==============================================
+    -- Criação de abas
+    --==============================================
     local function CreateTab(name)
         local button = new("TextButton", {
             Parent = Sidebar,
@@ -636,6 +787,7 @@ local orbitIcon = new("ImageLabel", {
         local page = new("ScrollingFrame", {
             Parent = Container,
             Size = UDim2.fromScale(1, 1),
+            Position = UDim2.fromOffset(0, 0),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 3,
@@ -654,6 +806,9 @@ local orbitIcon = new("ImageLabel", {
             end
             page.Visible = true
             tween(button, 0.15, { BackgroundTransparency = 0, TextColor3 = THEME.Text })
+            if SearchOpen and SearchBox.Text ~= "" then
+                applySearchFilter(SearchBox.Text)
+            end
         end)
 
         if #Tabs == 0 then
@@ -779,10 +934,7 @@ local orbitIcon = new("ImageLabel", {
                 switch.BackgroundColor3 = state and THEME.Accent or THEME.Tertiary
                 knob.Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.fromOffset(3, 3)
                 if callback then
-                    local ok, err = pcall(callback, state)
-                    if not ok then
-                        warn("[UILibrary] Erro no callback do toggle '" .. tostring(text) .. "': " .. tostring(err))
-                    end
+                    pcall(callback, state)
                 end
             end
 
@@ -796,10 +948,7 @@ local orbitIcon = new("ImageLabel", {
                 })
                 saveValue(configKey, state)
                 if callback then
-                    local ok, err = pcall(callback, state)
-                    if not ok then
-                        warn("[UILibrary] Erro no callback do toggle '" .. tostring(text) .. "': " .. tostring(err))
-                    end
+                    pcall(callback, state)
                 end
             end)
 
@@ -812,10 +961,7 @@ local orbitIcon = new("ImageLabel", {
                 local initialState = state
                 task.defer(function()
                     if state == initialState then
-                        local ok, err = pcall(callback, initialState)
-                        if not ok then
-                            warn("[UILibrary] Erro ao inicializar toggle '" .. tostring(text) .. "': " .. tostring(err))
-                        end
+                        pcall(callback, initialState)
                     end
                 end)
             end
@@ -1232,6 +1378,9 @@ local orbitIcon = new("ImageLabel", {
             tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
         end
         SettingsTab.page.Visible = true
+        if SearchOpen and SearchBox.Text ~= "" then
+            applySearchFilter(SearchBox.Text)
+        end
     end)
 
     return {
