@@ -31,12 +31,16 @@ local DEFAULT_CONFIG = {
     BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
-    OrbitRadius = 38,
-    OrbitOffsetX = -7,
+    OrbitRadius = 52,
+    OrbitOffsetX = -9,
     OrbitSpeed = 3,
-    OrbitIconSize = 45,
-    Width = 520,
-    Height = 300,
+    OrbitIconSize = 60,
+    Width = 780,
+    Height = 450,
+
+    -- Botão flutuante (agora configurável)
+    ToggleButtonWidth = 100,
+    ToggleButtonHeight = 95,
 
     -- Largura da tela em que o design foi pensado.
     -- Em uma tela desse tamanho, a janela aparece exatamente
@@ -319,10 +323,13 @@ local function Build(userConfig)
     --==============================================
     -- BOTÃO FLUTUANTE
     --==============================================
+    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 100
+    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 95
+
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
-        Size = UDim2.fromOffset(74, 70),
-        Position = UDim2.new(0, 20, 0.5, -40),
+        Size = UDim2.fromOffset(TOGGLE_W, TOGGLE_H),
+        Position = UDim2.new(0, 24, 0.5, -TOGGLE_H / 2),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Image = "",
@@ -448,14 +455,10 @@ local function Build(userConfig)
     --==============================================
     -- ESCALA PROPORCIONAL À TELA
     --==============================================
-    -- A janela ocupa sempre a MESMA FRAÇÃO da tela.
-    -- Tela menor → janela menor em pixels.
-    -- Tela maior → janela maior em pixels.
-    -- A referência é ReferenceScreenWidth (largura da tela de design).
     local MainScale = new("UIScale", { Parent = Main, Scale = 1 })
 
     local REFERENCE_SCREEN_WIDTH = tonumber(CONFIG.ReferenceScreenWidth) or 1080
-    local DESIGN_WIDTH = tonumber(CONFIG.Width) or 520
+    local DESIGN_WIDTH = tonumber(CONFIG.Width) or 780
 
     local viewportConnection
     local cameraConnection
@@ -464,18 +467,13 @@ local function Build(userConfig)
         local camera = workspace.CurrentCamera
         if not camera then return end
 
-        -- AbsoluteSize é a fonte confiável (muda com "Menor largura" no Android).
         local screenW = ScreenGui.AbsoluteSize.X
         if screenW <= 0 then
             screenW = camera.ViewportSize.X
         end
         if screenW <= 0 then return end
 
-        -- Proporcional puro: janela mantém DESIGN_WIDTH * (screenW / REF)
-        -- em pixels, ou seja, a mesma fração da tela.
         local scale = screenW / REFERENCE_SCREEN_WIDTH
-
-        -- Piso baixo: não trava o encolhimento em telas pequenas.
         scale = math.clamp(scale, 0.3, 2.0)
 
         MainScale.Scale = scale
@@ -504,7 +502,6 @@ local function Build(userConfig)
     cameraConnection = workspace:GetPropertyChangedSignal("CurrentCamera")
         :Connect(bindCurrentCamera)
 
-    -- Essencial no Android: AbsoluteSize muda com "Menor largura".
     ScreenGui:GetPropertyChangedSignal("AbsoluteSize")
         :Connect(updateLibraryScale)
 
