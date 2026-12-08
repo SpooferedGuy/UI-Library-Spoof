@@ -606,34 +606,57 @@ local function Build(userConfig)
     end
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
--- Drag botão flutuante (lógica anti-toque-acidental)
-do
-    local pressPos = nil
-    local dragging = false
-    local dragStart = nil
-    local startPos = nil
-    local DRAG_THRESHOLD = 10  -- mesmo threshold da referência (magnitude)
+    --==============================================
+    -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
+    -- Lógica idêntica à referência:
+    --   pressPos / dragging locais
+    --   threshold por Magnitude > 10
+    --   InputBegan no botão, InputChanged/InputEnded globais filtrados por pressActive
+    --==============================================
+    do
+        local pressPos = nil        -- posição inicial do toque
+        local dragging = false      -- true quando passou do threshold
+        local dragStart = nil       -- posição inicial p/ calcular delta do drag
+        local startPos = nil        -- posição do botão no início do drag
+        local pressActive = false   -- true somente enquanto o toque começou no botão
+        local DRAG_THRESHOLD = 10   -- mesmo threshold da referência
 
-    ToggleButton.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            pressPos = input.Position
-            dragStart = input.Position
-            startPos = ToggleButton.Position
+        local function resetPress()
+            pressPos = nil
             dragging = false
+            dragStart = nil
+            startPos = nil
+            pressActive = false
         end
-    end)
 
-    -- Movimento detectado SOMENTE enquanto o ponteiro está sobre o botão
-    ToggleButton.InputChanged:Connect(function(input)
-        if pressPos and (input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStart
-            -- Threshold por magnitude (mesmo padrão da referência)
-            if (input.Position - pressPos).Magnitude > DRAG_THRESHOLD then
-                dragging = true
+        ToggleButton.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                pressPos = input.Position
+                dragStart = input.Position
+                startPos = ToggleButton.Position
+                dragging = false
+                pressActive = true
             end
+        end)
+
+        -- Movimento: global, mas só age se o press começou no botão
+        UserInputService.InputChanged:Connect(function(input)
+            if not pressActive then return end
+            if input.UserInputType ~= Enum.UserInputType.MouseMovement
+                and input.UserInputType ~= Enum.UserInputType.Touch then
+                return
+            end
+
+            -- Threshold por magnitude (igual referência)
+            if not dragging then
+                if (input.Position - pressPos).Magnitude > DRAG_THRESHOLD then
+                    dragging = true
+                end
+            end
+
             if dragging then
+                local delta = input.Position - dragStart
                 ToggleButton.Position = UDim2.new(
                     startPos.X.Scale, startPos.X.Offset + delta.X,
                     startPos.Y.Scale, startPos.Y.Offset + delta.Y)
@@ -641,26 +664,67 @@ do
                     OrbitController.sync()
                 end
             end
-        end
-    end)
+        end)
 
-    -- InputEnded local do botão: garante que o "soltar" seja sobre ele
-    ToggleButton.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            -- Só alterna se NÃO houve arrasto significativo
-            if pressPos and not dragging then
-                toggleUI()
+        -- Soltar: global, mas só age se o press começou no botão.
+        -- Verifica se o ponto do InputEnded está DENTRO do botão para confirmar clique.
+        UserInputService.InputEnded:Connect(function(input)
+            if not pressActive then return end
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1
+                and input.UserInputType ~= Enum.UserInputType.Touch then
+                return
             end
-            pressPos = nil
-            dragging = false
-            dragStart = nil
+
+            local shouldToggle = false
+            if not dragging then
+                -- Confirma que o soltar ocorreu sobre o botão (evita swipe que saiu)
+                local pos = ToggleButton.AbsolutePosition
+                local size = ToggleButton.AbsoluteSize
+                local p = input.Position
+                local inside = p.X >= pos.X and p.X <= pos.X + size.X
+                            and p.Y >= pos.Y and p.Y <= pos.Y + size.Y
+                if inside then
+                    shouldToggle = true
+                end
+            end
+
+            resetPress()
             if OrbitController then
                 OrbitController.sync()
             end
-        end
-    end)
-end
+            if shouldToggle then
+                toggleUI()
+            end
+        end)
+    end
+
+    -- Drag janela
+    do
+        local dragging, dragStart, startPos
+        Topbar.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                dragStart = input.Position
+                startPos = Main.Position
+            end
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+                or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - dragStart
+                Main.Position = UDim2.new(
+                    startPos.X.Scale, startPos.X.Offset + delta.X,
+                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
+        end)
+    end
 
     --==============================================
     -- Abas
