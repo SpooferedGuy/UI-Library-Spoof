@@ -38,10 +38,6 @@ local DEFAULT_CONFIG = {
     Width = 520,
     Height = 300,
 
-    -- Margem mínima (em px) entre a GUI e a borda da tela
-    -- quando a tela for pequena demais para caber em escala 1.0
-    ScreenMargin = 24,
-
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
         Secondary  = Color3.fromRGB(35, 35, 42),
@@ -316,57 +312,16 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ESCALA RESPONSIVA
-    -- REGRA:
-    --   - Se a tela comporta a GUI em escala 1.0 → usa 1.0 (tamanho ORIGINAL)
-    --   - Se a tela é menor que o necessário → reduz SÓ o suficiente para caber
-    --   - Nunca aumenta acima de 1.0 (não "estica" em telas grandes)
-    -- Assim a GUI tem o MESMO tamanho em todos os dispositivos que
-    -- tenham espaço suficiente; só diminui em telas realmente pequenas.
+    -- ESCALA FIXA EM 1.0 (TAMANHO ORIGINAL SEMPRE)
+    -- Sempre 520x300 px, independente do dispositivo.
+    -- Se a tela for menor que a GUI, o conteúdo interno
+    -- rola (a Sidebar e as páginas já são ScrollingFrame).
+    -- Nenhuma redução automática é aplicada.
     --==============================================
     local UIScale = new("UIScale", {
         Parent = ScreenGui,
         Scale = 1,
     })
-
-    local BASE_W = CONFIG.Width
-    local BASE_H = CONFIG.Height
-    local MARGIN = tonumber(CONFIG.ScreenMargin) or 24
-
-    local function updateScale()
-        local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
-            or UserInputService:GetViewportSize()
-        if not viewport or viewport.X <= 0 or viewport.Y <= 0 then return end
-
-        -- Espaço disponível descontando a margem
-        local availW = viewport.X - MARGIN * 2
-        local availH = viewport.Y - MARGIN * 2
-
-        -- Escala máxima necessária para caber (pode ser > 1)
-        local fitScale = math.min(availW / BASE_W, availH / BASE_H)
-
-        -- REGRA: nunca passa de 1.0. Só reduz se não couber.
-        local s = math.min(1, fitScale)
-
-        -- Piso absoluto para não sumir em telas minúsculas
-        s = math.max(s, 0.35)
-
-        UIScale.Scale = s
-    end
-
-    updateScale()
-
-    local cameraConn
-    if workspace.CurrentCamera then
-        cameraConn = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
-    end
-    local viewportConn = workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-        if cameraConn then cameraConn:Disconnect() end
-        if workspace.CurrentCamera then
-            cameraConn = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
-        end
-        updateScale()
-    end)
 
     --==============================================
     -- BOTÃO FLUTUANTE
