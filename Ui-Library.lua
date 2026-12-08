@@ -313,6 +313,9 @@ local function Build(userConfig)
 
     --==============================================
     -- BOTÃO FLUTUANTE
+    -- Sem Image e sem ScaleType: o ícone é um ImageLabel filho
+    -- com Size = (1,1) em Scale, então NUNCA redimensiona,
+    -- mesmo com Draggable ativo.
     --==============================================
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -320,12 +323,25 @@ local function Build(userConfig)
         Position = UDim2.new(0, 20, 0.5, -40),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
+        Image = "",
+        ImageTransparency = 1,
+        AutoButtonColor = false,
+        ZIndex = 100,
+        Draggable = true,
+        Active = true,
+    })
+
+    local ToggleIcon = new("ImageLabel", {
+        Parent = ToggleButton,
+        Size = UDim2.fromScale(1, 1),
+        Position = UDim2.fromScale(0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
         Image = CONFIG.IconImage,
         ImageColor3 = Color3.fromRGB(255, 255, 255),
         ImageTransparency = 0,
         ScaleType = Enum.ScaleType.Fit,
-        AutoButtonColor = false,
-        ZIndex = 100,
+        ZIndex = 101,
     })
 
     --==============================================
@@ -393,6 +409,9 @@ local function Build(userConfig)
 
         updateIconPosition()
         startLoop()
+
+        ToggleButton:GetPropertyChangedSignal("Position"):Connect(syncOrbit)
+        ToggleButton:GetPropertyChangedSignal("Size"):Connect(syncOrbit)
 
         OrbitController = {
             sync = syncOrbit,
@@ -606,38 +625,43 @@ local function Build(userConfig)
     end
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
-    -- Drag botão flutuante
+    --==============================================
+    -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
+    -- IDÊNTICO ao Shift Lock:
+    --   - Draggable = true  → Roblox move o ToggleButton sozinho
+    --   - InputBegan/InputChanged/InputEnded no próprio botão
+    --     apenas para distinguir clique vs drag
+    --   - Nenhum UserInputService.InputChanged/Ended aqui
+    --   - O ícone é ImageLabel filho com Scale(1,1),
+    --     então Draggable NÃO encolhe nada.
+    --==============================================
     do
-        local dragging, dragStart, startPos, moved
+        local pressPos, dragging = nil, false
+
         ToggleButton.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1
-                or input.UserInputType == Enum.UserInputType.Touch then
-                dragging, moved = true, false
-                dragStart = input.Position
-                startPos = ToggleButton.Position
-            end
-        end)
-        UserInputService.InputChanged:Connect(function(input)
-            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-                or input.UserInputType == Enum.UserInputType.Touch) then
-                local delta = input.Position - dragStart
-                if math.abs(delta.X) > 3 or math.abs(delta.Y) > 3 then moved = true end
-                ToggleButton.Position = UDim2.new(
-                    startPos.X.Scale, startPos.X.Offset + delta.X,
-                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-                if OrbitController then
-                    OrbitController.sync()
-                end
-            end
-        end)
-        UserInputService.InputEnded:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1
-                or input.UserInputType == Enum.UserInputType.Touch then
-                if dragging and not moved then toggleUI() end
+            or input.UserInputType == Enum.UserInputType.Touch then
+                pressPos = input.Position
                 dragging = false
-                if OrbitController then
-                    OrbitController.sync()
+            end
+        end)
+
+        ToggleButton.InputChanged:Connect(function(input)
+            if pressPos and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+                if (input.Position - pressPos).Magnitude > 10 then
+                    dragging = true
                 end
+            end
+        end)
+
+        ToggleButton.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+                if not dragging then
+                    toggleUI()
+                end
+                pressPos, dragging = nil, false
             end
         end)
     end
@@ -675,7 +699,6 @@ local function Build(userConfig)
     --==============================================
     local Tabs = {}
 
-    -- Offset dinâmico de páginas (para a barra de pesquisa)
     local PageOffset = 0
     local function adjustPageOffsets(offset)
         PageOffset = offset
