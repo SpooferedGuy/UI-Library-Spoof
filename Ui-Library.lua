@@ -331,6 +331,15 @@ local function Build(userConfig)
         Active = true,
     })
 
+    -- Usa a mesma escala responsiva da janela principal no botão de abertura.
+    local OrbitScale
+
+    local ToggleScale = new("UIScale", {
+        Parent = ToggleButton,
+        Scale = 1,
+    })
+
+
     local ToggleIcon = new("ImageLabel", {
         Parent = ToggleButton,
         Size = UDim2.fromScale(1, 1),
@@ -364,6 +373,12 @@ local function Build(userConfig)
             BorderSizePixel = 0,
             ZIndex = 102,
             ClipsDescendants = false,
+        })
+
+        -- Mantém o botão orbital e seus elementos na mesma escala responsiva.
+        OrbitScale = new("UIScale", {
+            Parent = orbitPivot,
+            Scale = 1,
         })
 
         local orbitIcon = new("ImageLabel", {
@@ -462,11 +477,16 @@ local function Build(userConfig)
         if viewportWidth <= 0 then return end
 
         local scale = viewportWidth / REFERENCE_VIEWPORT_WIDTH
-        MainScale.Scale = math.clamp(
+        scale = math.clamp(
             scale,
             MIN_LIBRARY_SCALE,
             MAX_LIBRARY_SCALE
         )
+        MainScale.Scale = scale
+        ToggleScale.Scale = scale
+        if OrbitScale then
+            OrbitScale.Scale = scale
+        end
     end
 
     local function bindCurrentCamera()
