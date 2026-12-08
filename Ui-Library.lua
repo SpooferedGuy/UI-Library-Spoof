@@ -31,19 +31,15 @@ local DEFAULT_CONFIG = {
     BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
-    -- Offset fixo do orbe (pixels). Não muda com a tela.
-    OrbitOffsetX = 0,
-    -- Raio fixo da órbita (pixels, no espaço do pivot).
     OrbitRadius = 52,
+    OrbitOffsetX = -9,
     OrbitSpeed = 3,
-    -- Tamanho do ícone orbital como fração do tamanho do pivot.
-    -- 1 = do mesmo tamanho do botão flutuante.
-    OrbitIconScale = 0.6,
+    OrbitIconSize = 60,
     Width = 780,
     Height = 450,
 
-    ToggleButtonWidth = 140,
-    ToggleButtonHeight = 133,
+    ToggleButtonWidth = 100,
+    ToggleButtonHeight = 95,
 
     ReferenceScreenWidth = 1080,
 
@@ -290,8 +286,8 @@ local function Build(userConfig)
     --==============================================
     -- BOTÃO FLUTUANTE
     --==============================================
-    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 140
-    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 133
+    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 100
+    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 95
 
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -324,14 +320,14 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ORBE (offset fixo, sem escala dinâmica)
+    -- ORBE
     --==============================================
     local OrbitController = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
-        local radius      = tonumber(CONFIG.OrbitRadius)   or 52
-        local offsetX     = tonumber(CONFIG.OrbitOffsetX)  or 0
-        local iconScale   = tonumber(CONFIG.OrbitIconScale) or 0.6
-        local speed       = tonumber(CONFIG.OrbitSpeed)    or 3
+        local radius = tonumber(CONFIG.OrbitRadius) or 60
+        local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
+        local iconSize = tonumber(CONFIG.OrbitIconSize) or 28
+        local speed = tonumber(CONFIG.OrbitSpeed) or 3
         if speed <= 0 then speed = 3 end
 
         local orbitPivot = new("Frame", {
@@ -345,16 +341,13 @@ local function Build(userConfig)
             ClipsDescendants = false,
         })
 
-        -- O UIScale do pivot escala o pivot E seus filhos.
         OrbitScale = new("UIScale", { Parent = orbitPivot, Scale = 1 })
 
-        -- Usamos fromScale em relação ao pivot, para que o ícone
-        -- acompanhe o UIScale do pivot (escala proporcional à tela).
         local orbitIcon = new("ImageLabel", {
             Parent = orbitPivot,
-            Size = UDim2.fromScale(iconScale, iconScale),
+            Size = UDim2.fromOffset(iconSize, iconSize),
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, offsetX, 0.5, -radius),
+            Position = UDim2.new(0.5, 0, 0.5, -radius),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Image = CONFIG.OrbitImage,
@@ -374,10 +367,19 @@ local function Build(userConfig)
         local connection
         local lastAppliedAngle = -1
 
+        -- Calcula em coordenadas LOCAIS (pré-escala).
+        -- Usar AbsoluteSize faria o offset divergir quando a tela muda,
+        -- porque AbsoluteSize já inclui o UIScale e o DPI, enquanto
+        -- orbitIcon.Position é local e sofre a mesma escala depois.
         local function updateIconPosition()
-            -- Offset fixo: não depende da tela. Não multiplica por scale.
-            local px = orbitPivot.AbsoluteSize.X * 0.5 + offsetX + math.cos(math.rad(angle)) * radius
-            local py = orbitPivot.AbsoluteSize.Y * 0.5 + math.sin(math.rad(angle)) * radius
+            local pivotW = orbitPivot.Size.X.Offset
+            local pivotH = orbitPivot.Size.Y.Offset
+            if pivotW <= 0 or pivotH <= 0 then
+                pivotW = orbitPivot.AbsoluteSize.X
+                pivotH = orbitPivot.AbsoluteSize.Y
+            end
+            local px = pivotW * 0.5 + orbitOffsetX + math.cos(math.rad(angle)) * radius
+            local py = pivotH * 0.5 + math.sin(math.rad(angle)) * radius
             orbitIcon.Position = UDim2.fromOffset(px, py)
             orbitIcon.Rotation = 0
         end
@@ -395,8 +397,14 @@ local function Build(userConfig)
         updateIconPosition()
         startLoop()
 
+        orbitPivot:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateIconPosition)
+        orbitPivot:GetPropertyChangedSignal("Size"):Connect(updateIconPosition)
+
         ToggleButton:GetPropertyChangedSignal("Position"):Connect(syncOrbit)
-        ToggleButton:GetPropertyChangedSignal("Size"):Connect(syncOrbit)
+        ToggleButton:GetPropertyChangedSignal("Size"):Connect(function()
+            syncOrbit()
+            updateIconPosition()
+        end)
 
         OrbitController = {
             sync = syncOrbit,
@@ -438,7 +446,6 @@ local function Build(userConfig)
         if screenW <= 0 then return end
         local scale = screenW / REFERENCE_SCREEN_WIDTH
         scale = math.clamp(scale, 0.3, 2.0)
-
         MainScale.Scale = scale
         ToggleScale.Scale = scale
         if OrbitScale then OrbitScale.Scale = scale end
@@ -563,7 +570,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- SIDEBAR + CONTAINER
+    -- SIDEBAR / CONTAINER
     --==============================================
     local SIDEBAR_W = 195
     local Sidebar = new("ScrollingFrame", {
@@ -901,7 +908,8 @@ local function Build(userConfig)
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, -90, 1, 0),
                 Font = CONFIG.Font, Text = text, TextColor3 = THEME.Text,
-                TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
+                TextSize = 19,
+                TextXAlignment = Enum.TextXAlignment.Left,
             })
             local switch = new("TextButton", {
                 Parent = frame, Size = UDim2.fromOffset(60, 30),
