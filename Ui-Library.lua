@@ -438,48 +438,12 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    -- Escala responsiva: mantém a proporção visual da Library em telas
-    -- pequenas e grandes, sem alterar as dimensões-base dos componentes.
+    -- Tamanho fixo: a Library mantém exatamente as dimensões configuradas
+    -- em pixels, sem variar conforme a resolução ou o tamanho da tela.
     local MainScale = new("UIScale", {
         Parent = Main,
         Scale = 1,
     })
-
-    local function updateLibraryScale()
-        local camera = workspace.CurrentCamera
-        if not camera then return end
-
-        local viewport = camera.ViewportSize
-        if viewport.X <= 0 or viewport.Y <= 0 then return end
-
-        local width = tonumber(CONFIG.Width) or 520
-        local height = tonumber(CONFIG.Height) or 300
-
-        -- 900 px de altura é a referência; limita a escala para a janela
-        -- continuar cabendo na área visível em resoluções menores.
-        local scale = math.min(
-            viewport.Y / 900,
-            viewport.X / (width + 40),
-            viewport.Y / (height + 40),
-            1.5
-        )
-        MainScale.Scale = math.clamp(scale, 0.65, 1.5)
-    end
-
-    updateLibraryScale()
-    local viewportConnection
-    local function watchCamera()
-        if viewportConnection then
-            viewportConnection:Disconnect()
-            viewportConnection = nil
-        end
-        local camera = workspace.CurrentCamera
-        if camera then
-            viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLibraryScale)
-        end
-        updateLibraryScale()
-    end
-    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 
     corner(Main, 10); stroke(Main, THEME.Stroke, 1)
 
