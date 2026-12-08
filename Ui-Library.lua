@@ -394,8 +394,6 @@ local function Build(userConfig)
         updateIconPosition()
         startLoop()
 
-        ToggleButton:GetPropertyChangedSignal("Position"):Connect(syncOrbit)
-
         OrbitController = {
             sync = syncOrbit,
             destroy = function()
@@ -608,33 +606,22 @@ local function Build(userConfig)
     end
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
-    --==============================================
-    -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
-    -- Igual ao Shift Lock no ESSENCIAL:
-    --   - InputBegan/InputChanged/InputEnded no PRÓPRIO botão
-    --   - Touch: ToggleButton.InputChanged filtra câmera automaticamente
-    --   - Mouse: UserInputService.InputChanged só p/ MouseMovement
-    --            (câmera no PC só move com botão direito → sem conflito)
-    --   - Movimento manual via ToggleButton.Position (sem Draggable,
-    --     que encolhia o botão por causa do ScaleType = Fit)
-    --==============================================
+    -- Drag botão flutuante
     do
-        local pressPos = nil
-        local dragging = false
-        local dragStart = nil
-        local startPos = nil
-        local pressActive = false
-        local isTouchPress = false
-        local DRAG_THRESHOLD = 10
-
-        local function applyDrag(input)
-            if not dragging then
-                if (input.Position - pressPos).Magnitude > DRAG_THRESHOLD then
-                    dragging = true
-                end
+        local dragging, dragStart, startPos, moved
+        ToggleButton.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                dragging, moved = true, false
+                dragStart = input.Position
+                startPos = ToggleButton.Position
             end
-            if dragging then
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+                or input.UserInputType == Enum.UserInputType.Touch) then
                 local delta = input.Position - dragStart
+                if math.abs(delta.X) > 3 or math.abs(delta.Y) > 3 then moved = true end
                 ToggleButton.Position = UDim2.new(
                     startPos.X.Scale, startPos.X.Offset + delta.X,
                     startPos.Y.Scale, startPos.Y.Offset + delta.Y)
@@ -642,54 +629,16 @@ local function Build(userConfig)
                     OrbitController.sync()
                 end
             end
-        end
-
-        ToggleButton.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-                pressPos = input.Position
-                dragStart = input.Position
-                startPos = ToggleButton.Position
-                dragging = false
-                pressActive = true
-                isTouchPress = (input.UserInputType == Enum.UserInputType.Touch)
-            end
         end)
-
-        -- TOUCH: no próprio botão (Roblox filtra o toque da câmera)
-        ToggleButton.InputChanged:Connect(function(input)
-            if not pressActive or not isTouchPress then return end
-            if input.UserInputType ~= Enum.UserInputType.Touch then return end
-            applyDrag(input)
-        end)
-
-        -- MOUSE: global, mas só MouseMovement (câmera no PC não conflita)
-        UserInputService.InputChanged:Connect(function(input)
-            if not pressActive or isTouchPress then return end
-            if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
-            applyDrag(input)
-        end)
-
-        -- TOUCH: no próprio botão
-        ToggleButton.InputEnded:Connect(function(input)
-            if not pressActive or not isTouchPress then return end
-            if input.UserInputType ~= Enum.UserInputType.Touch then return end
-            local shouldToggle = not dragging
-            pressPos, dragStart, startPos = nil, nil, nil
-            dragging, pressActive, isTouchPress = false, false, false
-            if OrbitController then OrbitController.sync() end
-            if shouldToggle then toggleUI() end
-        end)
-
-        -- MOUSE: global, só MouseButton1
         UserInputService.InputEnded:Connect(function(input)
-            if not pressActive or isTouchPress then return end
-            if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-            local shouldToggle = not dragging
-            pressPos, dragStart, startPos = nil, nil, nil
-            dragging, pressActive, isTouchPress = false, false, false
-            if OrbitController then OrbitController.sync() end
-            if shouldToggle then toggleUI() end
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                if dragging and not moved then toggleUI() end
+                dragging = false
+                if OrbitController then
+                    OrbitController.sync()
+                end
+            end
         end)
     end
 
@@ -726,6 +675,7 @@ local function Build(userConfig)
     --==============================================
     local Tabs = {}
 
+    -- Offset dinâmico de páginas (para a barra de pesquisa)
     local PageOffset = 0
     local function adjustPageOffsets(offset)
         PageOffset = offset
