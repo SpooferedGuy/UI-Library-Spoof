@@ -31,15 +31,16 @@ local DEFAULT_CONFIG = {
     BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
-    OrbitRadius = 78,
+    OrbitRadius = 52,
+    OrbitOffsetX = -9,
     OrbitSpeed = 3,
-    OrbitIconSize = 82,
+    OrbitIconSize = 60,
     Width = 780,
     Height = 450,
 
     -- Botão flutuante
-    ToggleButtonWidth = 140,
-    ToggleButtonHeight = 133,
+    ToggleButtonWidth = 100,
+    ToggleButtonHeight = 95,
 
     -- Largura da tela em que o design foi pensado.
     ReferenceScreenWidth = 1080,
@@ -287,10 +288,10 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE (maior, proporcional ao original 74×70 → 140×133)
+    -- BOTÃO FLUTUANTE
     --==============================================
-    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 140
-    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 133
+    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 100
+    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 95
 
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -323,12 +324,13 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ORBE (sem offset lateral)
+    -- ORBE
     --==============================================
     local OrbitController = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
-        local radius = tonumber(CONFIG.OrbitRadius) or 78
-        local iconSize = tonumber(CONFIG.OrbitIconSize) or 82
+        local radius = tonumber(CONFIG.OrbitRadius) or 60
+        local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
+        local iconSize = tonumber(CONFIG.OrbitIconSize) or 28
         local speed = tonumber(CONFIG.OrbitSpeed) or 3
         if speed <= 0 then speed = 3 end
 
@@ -369,9 +371,8 @@ local function Build(userConfig)
         local connection
         local lastAppliedAngle = -1
 
-        -- SEM offset: orbita exatamente ao redor do centro do botão
         local function updateIconPosition()
-            local px = orbitPivot.AbsoluteSize.X * 0.5 + math.cos(math.rad(angle)) * radius
+            local px = orbitPivot.AbsoluteSize.X * 0.5 + orbitOffsetX + math.cos(math.rad(angle)) * radius
             local py = orbitPivot.AbsoluteSize.Y * 0.5 + math.sin(math.rad(angle)) * radius
             orbitIcon.Position = UDim2.fromOffset(px, py)
             orbitIcon.Rotation = 0
@@ -460,7 +461,7 @@ local function Build(userConfig)
     corner(Main, 14); stroke(Main, THEME.Stroke, 1)
 
     --==============================================
-    -- TOPBAR
+    -- TOPBAR  (altura 32 → 48)
     --==============================================
     local Topbar = new("Frame", {
         Parent = Main,
@@ -482,6 +483,7 @@ local function Build(userConfig)
         TextXAlignment = Enum.TextXAlignment.Left,
     })
 
+    -- botões do topbar: 24×24 → 36×36
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
             Parent = Topbar,
@@ -510,7 +512,7 @@ local function Build(userConfig)
     local SearchBtn   = makeTopButton("🔍", -134, 20)
 
     --==============================================
-    -- PAINEL DE PESQUISA
+    -- PAINEL DE PESQUISA (altura 40 → 60)
     --==============================================
     local SearchPanel = new("Frame", {
         Parent = Main,
@@ -557,7 +559,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- SIDEBAR + CONTAINER
+    -- SIDEBAR (largura 130 → 195)
     --==============================================
     local SIDEBAR_W = 195
     local Sidebar = new("ScrollingFrame", {
@@ -585,7 +587,7 @@ local function Build(userConfig)
     if CONFIG.BackgroundImage then
         new("ImageLabel", {
             Parent = Container,
-            Size = UDim2.fromOffset(750, 450),
+            Size = UDim2.fromOffset(750, 450),   -- 500x300 → 750x450
             Position = UDim2.new(0.5, 0, 0, 0),
             AnchorPoint = Vector2.new(0.5, 0),
             BackgroundTransparency = 1,
@@ -719,7 +721,7 @@ local function Build(userConfig)
     end
 
     local SearchOpen = false
-    local SEARCH_HEIGHT = 60
+    local SEARCH_HEIGHT = 60   -- 40 → 60
 
     local function openSearch()
         if SearchOpen then return end
@@ -754,19 +756,19 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIAÇÃO DE ABAS  (tudo ×1.5)
     --==============================================
     local function CreateTab(name)
         local button = new("TextButton", {
             Parent = Sidebar,
-            Size = UDim2.new(1, 0, 0, 42),
+            Size = UDim2.new(1, 0, 0, 42),            -- 28 → 42
             BackgroundColor3 = THEME.Tertiary,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Font = CONFIG.Font,
             Text = "  " .. name,
             TextColor3 = THEME.SubText,
-            TextSize = 19,
+            TextSize = 19,                            -- 13 → 19
             TextXAlignment = Enum.TextXAlignment.Left,
             AutoButtonColor = false,
         })
@@ -784,8 +786,8 @@ local function Build(userConfig)
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             Visible = false,
         })
-        padding(page, 15)
-        new("UIListLayout", { Parent = page, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
+        padding(page, 15)                             -- 10 → 15
+        new("UIListLayout", { Parent = page, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }) -- 8 → 12
 
         button.MouseButton1Click:Connect(function()
             for _, t in ipairs(Tabs) do
@@ -812,19 +814,19 @@ local function Build(userConfig)
             new("TextLabel", {
                 Parent = section, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
                 Font = CONFIG.FontBold, Text = string.upper(title),
-                TextColor3 = THEME.Accent, TextSize = 16,
+                TextColor3 = THEME.Accent, TextSize = 16,       -- 11 → 16
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
         end
 
         function API.AddChannel(title)
             local frame = new("Frame", {
-                Parent = page, Size = UDim2.new(1, 0, 0, 42),
+                Parent = page, Size = UDim2.new(1, 0, 0, 42),       -- 28 → 42
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8)
             new("Frame", {
-                Parent = frame, Size = UDim2.new(0, 4, 1, -15),
+                Parent = frame, Size = UDim2.new(0, 4, 1, -15),     -- 3×/1-10 → 4×/1-15
                 Position = UDim2.new(0, 9, 0, 7),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
             })
@@ -832,7 +834,7 @@ local function Build(userConfig)
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, -30, 1, 0), Position = UDim2.fromOffset(24, 0),
                 Font = CONFIG.FontBold, Text = title, TextColor3 = THEME.Text,
-                TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
+                TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,   -- 13 → 19
             })
         end
 
@@ -842,7 +844,7 @@ local function Build(userConfig)
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
-            corner(frame, 8); padding(frame, 15)
+            corner(frame, 8); padding(frame, 15)               -- 10 → 15
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
             if title and title ~= "" then
                 new("TextLabel", {
@@ -855,16 +857,16 @@ local function Build(userConfig)
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
                 Font = CONFIG.Font, Text = desc or "", TextColor3 = THEME.SubText,
-                TextSize = 18, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+                TextSize = 18, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,   -- 12 → 18
             })
         end
 
         function API.AddButton(text, callback)
             local btn = new("TextButton", {
-                Parent = page, Size = UDim2.new(1, 0, 0, 45),
+                Parent = page, Size = UDim2.new(1, 0, 0, 45),     -- 30 → 45
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
                 Font = CONFIG.FontBold, Text = text,
-                TextColor3 = Color3.new(1, 1, 1), TextSize = 19,
+                TextColor3 = Color3.new(1, 1, 1), TextSize = 19,  -- 13 → 19
                 AutoButtonColor = false,
             })
             corner(btn, 8)
@@ -887,25 +889,26 @@ local function Build(userConfig)
             local state = type(savedState) == "boolean" and savedState or fallbackState
             if savedState == false then state = false end
             local frame = new("Frame", {
-                Parent = page, Size = UDim2.new(1, 0, 0, 45),
+                Parent = page, Size = UDim2.new(1, 0, 0, 45),      -- 30 → 45
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
-            corner(frame, 8); padding(frame, 12)
+            corner(frame, 8); padding(frame, 12)                    -- 8 → 12
             new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
-                Size = UDim2.new(1, -90, 1, 0), Font = CONFIG.Font,
-                Text = text, TextColor3 = THEME.Text, TextSize = 19,
+                Size = UDim2.new(1, -90, 1, 0),                    -- -60 → -90
+                Font = CONFIG.Font, Text = text, TextColor3 = THEME.Text,
+                TextSize = 19,                                     -- 13 → 19
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
             local switch = new("TextButton", {
-                Parent = frame, Size = UDim2.fromOffset(60, 30),
+                Parent = frame, Size = UDim2.fromOffset(60, 30),   -- 40×20 → 60×30
                 Position = UDim2.new(1, -60, 0.5, -15),
                 BackgroundColor3 = state and THEME.Accent or THEME.Tertiary,
                 BorderSizePixel = 0, Text = "", AutoButtonColor = false,
             })
             corner(switch, 15)
             local knob = new("Frame", {
-                Parent = switch, Size = UDim2.fromOffset(21, 21),
+                Parent = switch, Size = UDim2.fromOffset(21, 21),  -- 14 → 21
                 Position = state and UDim2.new(1, -25, 0.5, -10) or UDim2.fromOffset(5, 5),
                 BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
             })
@@ -947,7 +950,7 @@ local function Build(userConfig)
 
         function API.AddInput(text, placeholder, callback)
             local frame = new("Frame", {
-                Parent = page, Size = UDim2.new(1, 0, 0, 75),
+                Parent = page, Size = UDim2.new(1, 0, 0, 75),     -- 50 → 75
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
@@ -959,7 +962,7 @@ local function Build(userConfig)
             })
             local configKey = "Input_" .. tostring(text)
             local box = new("TextBox", {
-                Parent = frame, Size = UDim2.new(1, 0, 0, 39),
+                Parent = frame, Size = UDim2.new(1, 0, 0, 39),     -- 26 → 39
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
                 Font = CONFIG.Font, PlaceholderText = placeholder or "Digite...",
                 PlaceholderColor3 = THEME.SubText, Text = tostring(getSaved(configKey, "")),
@@ -989,7 +992,7 @@ local function Build(userConfig)
             local value = tonumber(getSaved(configKey, default or min)) or (default or min)
             value = math.clamp(value, min, max)
             local frame = new("Frame", {
-                Parent = page, Size = UDim2.new(1, 0, 0, 72),
+                Parent = page, Size = UDim2.new(1, 0, 0, 72),      -- 48 → 72
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
@@ -1007,7 +1010,7 @@ local function Build(userConfig)
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right,
             })
             local bar = new("Frame", {
-                Parent = frame, Size = UDim2.new(1, 0, 0, 12),
+                Parent = frame, Size = UDim2.new(1, 0, 0, 12),     -- 8 → 12
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
             })
             corner(bar, 6)
@@ -1064,7 +1067,7 @@ local function Build(userConfig)
             local selected = getSaved(configKey, default or options[1])
             local open = false
             local frame = new("Frame", {
-                Parent = page, Size = UDim2.new(1, 0, 0, 78),
+                Parent = page, Size = UDim2.new(1, 0, 0, 78),      -- 52 → 78
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
                 ClipsDescendants = false, ZIndex = 2,
             })
@@ -1076,7 +1079,7 @@ local function Build(userConfig)
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2,
             })
             local selector = new("TextButton", {
-                Parent = frame, Size = UDim2.new(1, 0, 0, 39),
+                Parent = frame, Size = UDim2.new(1, 0, 0, 39),     -- 26 → 39
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
                 Font = CONFIG.Font, Text = "  " .. tostring(selected),
                 TextColor3 = THEME.Text, TextSize = 19,
@@ -1108,7 +1111,7 @@ local function Build(userConfig)
             new("UIListLayout", { Parent = list, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
             for _, opt in ipairs(options) do
                 local item = new("TextButton", {
-                    Parent = list, Size = UDim2.new(1, 0, 0, 36),
+                    Parent = list, Size = UDim2.new(1, 0, 0, 36),     -- 24 → 36
                     BackgroundColor3 = THEME.Secondary,
                     BackgroundTransparency = opt == selected and 0 or 1,
                     BorderSizePixel = 0, Font = CONFIG.Font,
@@ -1140,7 +1143,7 @@ local function Build(userConfig)
                 open = not open
                 if open then
                     list.Visible = true
-                    local target = math.min(#options * 39 + 12, 225)
+                    local target = math.min(#options * 39 + 12, 225)    -- 26→39, 8→12, 150→225
                     tween(list, 0.2, { Size = UDim2.new(1, 0, 0, target) })
                     frame.Size = UDim2.new(1, 0, 0, 78 + target)
                 else
@@ -1158,7 +1161,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURAÇÕES / PERFIS  (×1.5)
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
@@ -1169,7 +1172,7 @@ local function Build(userConfig)
     local selectedProfile = ProfileData.LastSelected
     local ProfileSelectorFrame = new("Frame", {
         Parent = SettingsTab.page,
-        Size = UDim2.new(1, 0, 0, 78),
+        Size = UDim2.new(1, 0, 0, 78),       -- 52 → 78
         BackgroundColor3 = THEME.Secondary,
         BorderSizePixel = 0,
         ZIndex = 20,
