@@ -38,6 +38,11 @@ local DEFAULT_CONFIG = {
     Width = 520,
     Height = 300,
 
+    -- Largura da tela em que o design foi pensado.
+    -- Em uma tela desse tamanho, a janela aparece exatamente
+    -- com Width pixels. Em telas menores, encolhe proporcionalmente.
+    ReferenceScreenWidth = 1080,
+
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
         Secondary  = Color3.fromRGB(35, 35, 42),
@@ -313,9 +318,6 @@ local function Build(userConfig)
 
     --==============================================
     -- BOTÃO FLUTUANTE
-    -- Sem Image e sem ScaleType: o ícone é um ImageLabel filho
-    -- com Size = (1,1) em Scale, então NUNCA redimensiona,
-    -- mesmo com Draggable ativo.
     --==============================================
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -331,14 +333,8 @@ local function Build(userConfig)
         Active = true,
     })
 
-    -- Usa a mesma escala responsiva da janela principal no botão de abertura.
     local OrbitScale
-
-    local ToggleScale = new("UIScale", {
-        Parent = ToggleButton,
-        Scale = 1,
-    })
-
+    local ToggleScale = new("UIScale", { Parent = ToggleButton, Scale = 1 })
 
     local ToggleIcon = new("ImageLabel", {
         Parent = ToggleButton,
@@ -375,11 +371,7 @@ local function Build(userConfig)
             ClipsDescendants = false,
         })
 
-        -- Mantém o botão orbital e seus elementos na mesma escala responsiva.
-        OrbitScale = new("UIScale", {
-            Parent = orbitPivot,
-            Scale = 1,
-        })
+        OrbitScale = new("UIScale", { Parent = orbitPivot, Scale = 1 })
 
         local orbitIcon = new("ImageLabel", {
             Parent = orbitPivot,
@@ -453,18 +445,17 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    -- Escala responsiva baseada na largura real da viewport do Roblox.
-    -- Quando a área disponível aumenta (por exemplo, ao alterar o "Menor
-    -- largura" do Android), a janela cresce junto em vez de parecer menor.
-    -- O limite evita que a janela fique desproporcional em telas muito grandes.
-    local MainScale = new("UIScale", {
-        Parent = Main,
-        Scale = 1,
-    })
+    --==============================================
+    -- ESCALA PROPORCIONAL À TELA
+    --==============================================
+    -- A janela ocupa sempre a MESMA FRAÇÃO da tela.
+    -- Tela menor → janela menor em pixels.
+    -- Tela maior → janela maior em pixels.
+    -- A referência é ReferenceScreenWidth (largura da tela de design).
+    local MainScale = new("UIScale", { Parent = Main, Scale = 1 })
 
-    local REFERENCE_VIEWPORT_WIDTH = 520
-    local MIN_LIBRARY_SCALE = 0.75
-    local MAX_LIBRARY_SCALE = 1.5
+    local REFERENCE_SCREEN_WIDTH = tonumber(CONFIG.ReferenceScreenWidth) or 1080
+    local DESIGN_WIDTH = tonumber(CONFIG.Width) or 520
 
     local viewportConnection
     local cameraConnection
@@ -473,15 +464,20 @@ local function Build(userConfig)
         local camera = workspace.CurrentCamera
         if not camera then return end
 
-        local viewportWidth = camera.ViewportSize.X
-        if viewportWidth <= 0 then return end
+        -- AbsoluteSize é a fonte confiável (muda com "Menor largura" no Android).
+        local screenW = ScreenGui.AbsoluteSize.X
+        if screenW <= 0 then
+            screenW = camera.ViewportSize.X
+        end
+        if screenW <= 0 then return end
 
-        local scale = viewportWidth / REFERENCE_VIEWPORT_WIDTH
-        scale = math.clamp(
-            scale,
-            MIN_LIBRARY_SCALE,
-            MAX_LIBRARY_SCALE
-        )
+        -- Proporcional puro: janela mantém DESIGN_WIDTH * (screenW / REF)
+        -- em pixels, ou seja, a mesma fração da tela.
+        local scale = screenW / REFERENCE_SCREEN_WIDTH
+
+        -- Piso baixo: não trava o encolhimento em telas pequenas.
+        scale = math.clamp(scale, 0.3, 2.0)
+
         MainScale.Scale = scale
         ToggleScale.Scale = scale
         if OrbitScale then
@@ -497,14 +493,20 @@ local function Build(userConfig)
 
         local camera = workspace.CurrentCamera
         if camera then
-            viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLibraryScale)
+            viewportConnection = camera:GetPropertyChangedSignal("ViewportSize")
+                :Connect(updateLibraryScale)
         end
 
         updateLibraryScale()
     end
 
     bindCurrentCamera()
-    cameraConnection = workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCurrentCamera)
+    cameraConnection = workspace:GetPropertyChangedSignal("CurrentCamera")
+        :Connect(bindCurrentCamera)
+
+    -- Essencial no Android: AbsoluteSize muda com "Menor largura".
+    ScreenGui:GetPropertyChangedSignal("AbsoluteSize")
+        :Connect(updateLibraryScale)
 
     corner(Main, 10); stroke(Main, THEME.Stroke, 1)
 
@@ -588,7 +590,6 @@ local function Build(userConfig)
         tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Tertiary })
     end)
 
-    -- Painel de pesquisa
     local SearchPanel = new("Frame", {
         Parent = Main,
         Size = UDim2.new(1, 0, 0, 0),
@@ -660,7 +661,8 @@ local function Build(userConfig)
         new("ImageLabel", {
             Parent = Container,
             Size = UDim2.fromOffset(500, 300),
-            Position = UDim2.fromOffset(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 0),
+            AnchorPoint = Vector2.new(0.5, 0),
             BackgroundTransparency = 1,
             Image = CONFIG.BackgroundImage,
             ImageTransparency = 0.7,
@@ -695,13 +697,6 @@ local function Build(userConfig)
 
     --==============================================
     -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
-    -- IDÊNTICO ao Shift Lock:
-    --   - Draggable = true  → Roblox move o ToggleButton sozinho
-    --   - InputBegan/InputChanged/InputEnded no próprio botão
-    --     apenas para distinguir clique vs drag
-    --   - Nenhum UserInputService.InputChanged/Ended aqui
-    --   - O ícone é ImageLabel filho com Scale(1,1),
-    --     então Draggable NÃO encolhe nada.
     --==============================================
     do
         local pressPos, dragging = nil, false
