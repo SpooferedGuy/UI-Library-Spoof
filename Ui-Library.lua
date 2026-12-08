@@ -31,15 +31,15 @@ local DEFAULT_CONFIG = {
     BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
-    OrbitRadius = 68,
-    OrbitOffsetX = -12,
+    OrbitRadius = 62,
+    OrbitOffsetX = -11,
     OrbitSpeed = 3,
-    OrbitIconSize = 78,
+    OrbitIconSize = 71,
     Width = 780,
     Height = 450,
 
-    ToggleButtonWidth = 130,
-    ToggleButtonHeight = 124,
+    ToggleButtonWidth = 118,
+    ToggleButtonHeight = 112,
 
     ReferenceScreenWidth = 1080,
 
@@ -286,8 +286,8 @@ local function Build(userConfig)
     --==============================================
     -- BOTÃO FLUTUANTE
     --==============================================
-    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 130
-    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 124
+    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 118
+    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 112
 
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -324,9 +324,9 @@ local function Build(userConfig)
     --==============================================
     local OrbitController = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
-        local radius = tonumber(CONFIG.OrbitRadius) or 68
+        local radius = tonumber(CONFIG.OrbitRadius) or 62
         local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
-        local iconSize = tonumber(CONFIG.OrbitIconSize) or 78
+        local iconSize = tonumber(CONFIG.OrbitIconSize) or 71
         local speed = tonumber(CONFIG.OrbitSpeed) or 3
         if speed <= 0 then speed = 3 end
 
