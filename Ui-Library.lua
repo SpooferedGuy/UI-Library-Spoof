@@ -38,10 +38,9 @@ local DEFAULT_CONFIG = {
     Width = 520,
     Height = 300,
 
-    -- Resolução de referência: tudo é desenhado como se a tela fosse 1280x720.
-    -- O UIScale ajusta proporcionalmente para o tamanho real.
-    ReferenceWidth = 1280,
-    ReferenceHeight = 720,
+    -- Margem mínima (em px) entre a GUI e a borda da tela
+    -- quando a tela for pequena demais para caber em escala 1.0
+    ScreenMargin = 24,
 
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
@@ -317,34 +316,40 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ESCALA GLOBAL (responsiva para qualquer tela)
-    -- A GUI é desenhada em pixels de referência (1280x720).
-    -- O UIScale ajusta proporcionalmente ao tamanho real da tela,
-    -- assim 520x300 sempre ocupa a mesma fração visual.
+    -- ESCALA RESPONSIVA
+    -- REGRA:
+    --   - Se a tela comporta a GUI em escala 1.0 → usa 1.0 (tamanho ORIGINAL)
+    --   - Se a tela é menor que o necessário → reduz SÓ o suficiente para caber
+    --   - Nunca aumenta acima de 1.0 (não "estica" em telas grandes)
+    -- Assim a GUI tem o MESMO tamanho em todos os dispositivos que
+    -- tenham espaço suficiente; só diminui em telas realmente pequenas.
     --==============================================
     local UIScale = new("UIScale", {
         Parent = ScreenGui,
         Scale = 1,
     })
 
-    local REF_W = tonumber(CONFIG.ReferenceWidth) or 1280
-    local REF_H = tonumber(CONFIG.ReferenceHeight) or 720
+    local BASE_W = CONFIG.Width
+    local BASE_H = CONFIG.Height
+    local MARGIN = tonumber(CONFIG.ScreenMargin) or 24
 
     local function updateScale()
         local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
             or UserInputService:GetViewportSize()
         if not viewport or viewport.X <= 0 or viewport.Y <= 0 then return end
 
-        -- Escala = min(largura, altura) relativa à referência.
-        -- min() evita que em telas muito largas ou muito altas
-        -- a GUI estoure a dimensão menor.
-        local scaleX = viewport.X / REF_W
-        local scaleY = viewport.Y / REF_H
-        local s = math.min(scaleX, scaleY)
+        -- Espaço disponível descontando a margem
+        local availW = viewport.X - MARGIN * 2
+        local availH = viewport.Y - MARGIN * 2
 
-        -- Limita para a GUI não sumir em telas minúsculas
-        -- nem virar gigante em telas 4K (opcional, mas seguro).
-        s = math.clamp(s, 0.45, 1.75)
+        -- Escala máxima necessária para caber (pode ser > 1)
+        local fitScale = math.min(availW / BASE_W, availH / BASE_H)
+
+        -- REGRA: nunca passa de 1.0. Só reduz se não couber.
+        local s = math.min(1, fitScale)
+
+        -- Piso absoluto para não sumir em telas minúsculas
+        s = math.max(s, 0.35)
 
         UIScale.Scale = s
     end
