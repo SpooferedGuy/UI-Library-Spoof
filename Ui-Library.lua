@@ -22,7 +22,7 @@ end
 ensureFolder()
 
 --==============================================
--- DEFAULTS
+-- DEFAULTS (o Config sobrescreve)
 --==============================================
 local DEFAULT_CONFIG = {
     Title = "UI Library",
@@ -37,10 +37,6 @@ local DEFAULT_CONFIG = {
     OrbitIconSize = 45,
     Width = 520,
     Height = 300,
-
-    -- Referência de design da GUI
-    ReferenceWidth = 1280,
-    ReferenceHeight = 720,
 
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
@@ -65,31 +61,49 @@ local DEFAULT_CONFIG = {
 --==============================================
 local function toRawGithubUrl(url)
     if type(url) ~= "string" then return url end
-    local user, repo, branch, path = url:match("^https?://github%.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$")
+
+    local user, repo, branch, path = url:match(
+        "^https?://github%.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$"
+    )
     if user and repo and branch and path then
         return "https://raw.githubusercontent.com/" .. user .. "/" .. repo .. "/" .. branch .. "/" .. path
     end
-    local u2, r2, b2, p2 = url:match("^https?://github%.com/([^/]+)/([^/]+)/raw/([^/]+)/(.+)$")
+
+    local u2, r2, b2, p2 = url:match(
+        "^https?://github%.com/([^/]+)/([^/]+)/raw/([^/]+)/(.+)$"
+    )
     if u2 and r2 and b2 and p2 then
         return "https://raw.githubusercontent.com/" .. u2 .. "/" .. r2 .. "/" .. b2 .. "/" .. p2
     end
+
     return url
 end
 
 local function carregarIcone(url, fileName)
-    if type(url) ~= "string" or url == "" then return nil end
+    if type(url) ~= "string" or url == "" then
+        return nil
+    end
+
     fileName = fileName or "ui_icon.png"
     local fullPath = LIBRARY_FOLDER .. "/" .. fileName
     local rawUrl = toRawGithubUrl(url)
+
     local ok, resultado = pcall(function()
         local dados = game:HttpGet(rawUrl)
-        if type(dados) ~= "string" or #dados == 0 then error("Download vazio: " .. tostring(rawUrl)) end
-        if dados:sub(1, 1) == "<" then error("Resposta não é uma imagem (HTML): " .. tostring(rawUrl)) end
+        if type(dados) ~= "string" or #dados == 0 then
+            error("Download vazio: " .. tostring(rawUrl))
+        end
+        if dados:sub(1, 1) == "<" then
+            error("Resposta não é uma imagem (HTML): " .. tostring(rawUrl))
+        end
         ensureFolder()
         writefile(fullPath, dados)
         return getcustomasset(fullPath)
     end)
-    if ok and resultado then return resultado end
+
+    if ok and resultado then
+        return resultado
+    end
     return nil
 end
 
@@ -123,7 +137,9 @@ local function padding(parent, all)
 end
 
 local function tween(obj, time, props)
-    TweenService:Create(obj, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+    TweenService:Create(obj,
+        TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        props):Play()
 end
 
 local function merge(base, override)
@@ -148,42 +164,59 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA
+-- PERSISTÊNCIA DE CONFIGURAÇÃO
 --==============================================
 local function jsonEncode(data)
-    local ok, result = pcall(function() return game:GetService("HttpService"):JSONEncode(data) end)
+    local ok, result = pcall(function()
+        return game:GetService("HttpService"):JSONEncode(data)
+    end)
     return ok and result or nil
 end
 
 local function jsonDecode(data)
-    local ok, result = pcall(function() return game:GetService("HttpService"):JSONDecode(data) end)
+    local ok, result = pcall(function()
+        return game:GetService("HttpService"):JSONDecode(data)
+    end)
     return ok and result or nil
 end
 
 local function getConfigFileName(config)
-    local safeName = tostring(config.ScriptName or "CustomUILibrary"):gsub("[^%w_%-]", "_")
+    local safeName = tostring(config.ScriptName or "CustomUILibrary")
+        :gsub("[^%w_%-]", "_")
     return LIBRARY_FOLDER .. "/" .. safeName .. "_config.json"
 end
 
 local function canUseFileApi()
-    return type(readfile) == "function" and type(writefile) == "function" and type(isfile) == "function"
+    return type(readfile) == "function"
+        and type(writefile) == "function"
+        and type(isfile) == "function"
 end
 
 local function loadSavedConfig(fileName)
     if not canUseFileApi() then return {} end
-    if type(isfolder) == "function" and not isfolder(LIBRARY_FOLDER) then return {} end
-    if not isfile(fileName) then return {} end
+    if type(isfolder) == "function" and not isfolder(LIBRARY_FOLDER) then
+        return {}
+    end
+    if not isfile(fileName) then
+        return {}
+    end
     local ok, content = pcall(readfile, fileName)
-    if not ok or type(content) ~= "string" or content == "" then return {} end
+    if not ok or type(content) ~= "string" or content == "" then
+        return {}
+    end
     local decoded = jsonDecode(content)
     return type(decoded) == "table" and decoded or {}
 end
 
 local function saveConfig(fileName, data)
-    if not canUseFileApi() then return false end
+    if not canUseFileApi() then
+        return false
+    end
     ensureFolder()
     local encoded = jsonEncode(data)
-    if not encoded then return false end
+    if not encoded then
+        return false
+    end
     return pcall(writefile, fileName, encoded)
 end
 
@@ -202,13 +235,17 @@ local function Build(userConfig)
     local ApplyingProfile = false
 
     local ProfileData = loadSavedConfig(ProfileFileName)
-    if type(ProfileData.Profiles) ~= "table" then ProfileData.Profiles = {} end
+    if type(ProfileData.Profiles) ~= "table" then
+        ProfileData.Profiles = {}
+    end
     ProfileData.LastSelected = tostring(ProfileData.LastSelected or "")
     ProfileData.AutoLoad = ProfileData.AutoLoad == true
 
     local function getSaved(key, fallback)
         local value = SavedConfig[key]
-        if value == nil then return fallback end
+        if value == nil then
+            return fallback
+        end
         return value
     end
 
@@ -221,22 +258,30 @@ local function Build(userConfig)
 
     local function cloneConfig(data)
         local out = {}
-        for key, value in pairs(data or {}) do out[key] = value end
+        for key, value in pairs(data or {}) do
+            out[key] = value
+        end
         return out
     end
 
-    local function saveProfiles() return saveConfig(ProfileFileName, ProfileData) end
+    local function saveProfiles()
+        return saveConfig(ProfileFileName, ProfileData)
+    end
 
     local function applyProfile(name)
         local profile = ProfileData.Profiles[name]
-        if type(profile) ~= "table" then return false end
+        if type(profile) ~= "table" then
+            return false
+        end
 
         ApplyingProfile = true
         SavedConfig = cloneConfig(profile)
 
         for key, setter in pairs(ControlRegistry) do
             local value = profile[key]
-            if value == nil and string.sub(key, 1, 7) == "Toggle_" then value = false end
+            if value == nil and string.sub(key, 1, 7) == "Toggle_" then
+                value = false
+            end
             if value ~= nil then
                 RuntimeConfig[key] = value
                 pcall(setter, value)
@@ -253,7 +298,9 @@ local function Build(userConfig)
         return true
     end
 
-    for key, value in pairs(SavedConfig) do RuntimeConfig[key] = value end
+    for key, value in pairs(SavedConfig) do
+        RuntimeConfig[key] = value
+    end
 
     local ScreenGui = new("ScreenGui", {
         Name = CONFIG.ScriptName,
@@ -265,49 +312,10 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ESCALA CORRETA (PROPORCIONAL À LARGURA DA TELA)
-    -- A GUI mantém 40.6% da largura da tela em QUALQUER device.
-    -- Em 1280px = 520px. Em 1920px = 780px. Em 412px = 167px.
-    -- Isso mantém a FRAÇÃO visual idêntica em PC e celular.
-    --==============================================
-    local UIScale = new("UIScale", { Parent = ScreenGui, Scale = 1 })
-
-    local BASE_W = tonumber(CONFIG.Width)  or 520
-    local BASE_H = tonumber(CONFIG.Height) or 300
-    local REF_W  = tonumber(CONFIG.ReferenceWidth)  or 1280
-    local REF_H  = tonumber(CONFIG.ReferenceHeight) or 720
-
-    local function updateScale()
-        local cam = workspace.CurrentCamera
-        local vp = (cam and cam.ViewportSize) or UserInputService:GetViewportSize()
-        if not vp or vp.X <= 0 or vp.Y <= 0 then return end
-
-        -- Escala baseada na LARGURA apenas (não no min).
-        -- Isso mantém a GUI com o mesmo "tamanho relativo" horizontal.
-        local scale = vp.X / REF_W
-
-        -- Piso e teto para não sumir nem virar monstro
-        scale = math.clamp(scale, 0.35, 3.0)
-
-        UIScale.Scale = scale
-    end
-
-    updateScale()
-
-    local cameraConn
-    local function bindCamera()
-        if cameraConn then cameraConn:Disconnect() end
-        local cam = workspace.CurrentCamera
-        if cam then
-            cameraConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
-        end
-        updateScale()
-    end
-    bindCamera()
-    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
-
-    --==============================================
     -- BOTÃO FLUTUANTE
+    -- Sem Image e sem ScaleType: o ícone é um ImageLabel filho
+    -- com Size = (1,1) em Scale, então NUNCA redimensiona,
+    -- mesmo com Draggable ativo.
     --==============================================
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -348,17 +356,28 @@ local function Build(userConfig)
         if speed <= 0 then speed = 3 end
 
         local orbitPivot = new("Frame", {
-            Parent = ScreenGui, Size = ToggleButton.Size, Position = ToggleButton.Position,
-            AnchorPoint = Vector2.new(0, 0), BackgroundTransparency = 1,
-            BorderSizePixel = 0, ZIndex = 102, ClipsDescendants = false,
+            Parent = ScreenGui,
+            Size = ToggleButton.Size,
+            Position = ToggleButton.Position,
+            AnchorPoint = Vector2.new(0, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 102,
+            ClipsDescendants = false,
         })
 
         local orbitIcon = new("ImageLabel", {
-            Parent = orbitPivot, Size = UDim2.fromOffset(iconSize, iconSize),
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -radius),
-            BackgroundTransparency = 1, BorderSizePixel = 0, Image = CONFIG.OrbitImage,
-            ImageColor3 = Color3.fromRGB(255, 255, 255), ImageTransparency = 0,
-            ScaleType = Enum.ScaleType.Fit, ZIndex = 103,
+            Parent = orbitPivot,
+            Size = UDim2.fromOffset(iconSize, iconSize),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, -radius),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Image = CONFIG.OrbitImage,
+            ImageColor3 = Color3.fromRGB(255, 255, 255),
+            ImageTransparency = 0,
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 103,
         })
 
         local function syncOrbit()
@@ -397,7 +416,10 @@ local function Build(userConfig)
         OrbitController = {
             sync = syncOrbit,
             destroy = function()
-                if connection then connection:Disconnect(); connection = nil end
+                if connection then
+                    connection:Disconnect()
+                    connection = nil
+                end
                 if orbitPivot then orbitPivot:Destroy() end
             end,
         }
@@ -407,114 +429,230 @@ local function Build(userConfig)
     local Main = new("Frame", {
         Parent = ScreenGui,
         Size = UDim2.fromOffset(CONFIG.Width, CONFIG.Height),
-        Position = UDim2.new(0.5, -CONFIG.Width/2, 0.5, -CONFIG.Height/2),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
         BackgroundColor3 = THEME.Background,
         BorderSizePixel = 0,
         ClipsDescendants = true,
         Visible = true,
         ZIndex = 5,
     })
+
+    -- Escala responsiva: mantém a proporção visual da Library em telas
+    -- pequenas e grandes, sem alterar as dimensões-base dos componentes.
+    local MainScale = new("UIScale", {
+        Parent = Main,
+        Scale = 1,
+    })
+
+    local function updateLibraryScale()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
+        local viewport = camera.ViewportSize
+        if viewport.X <= 0 or viewport.Y <= 0 then return end
+
+        local width = tonumber(CONFIG.Width) or 520
+        local height = tonumber(CONFIG.Height) or 300
+
+        -- 900 px de altura é a referência; limita a escala para a janela
+        -- continuar cabendo na área visível em resoluções menores.
+        local scale = math.min(
+            viewport.Y / 900,
+            viewport.X / (width + 40),
+            viewport.Y / (height + 40),
+            1.5
+        )
+        MainScale.Scale = math.clamp(scale, 0.65, 1.5)
+    end
+
+    updateLibraryScale()
+    local viewportConnection
+    local function watchCamera()
+        if viewportConnection then
+            viewportConnection:Disconnect()
+            viewportConnection = nil
+        end
+        local camera = workspace.CurrentCamera
+        if camera then
+            viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLibraryScale)
+        end
+        updateLibraryScale()
+    end
+    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+
     corner(Main, 10); stroke(Main, THEME.Stroke, 1)
 
     -- Topbar
     local Topbar = new("Frame", {
-        Parent = Main, Size = UDim2.new(1, 0, 0, 32),
-        BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
+        Parent = Main,
+        Size = UDim2.new(1, 0, 0, 32),
+        BackgroundColor3 = THEME.Secondary,
+        BorderSizePixel = 0,
     })
     corner(Topbar, 10)
 
     new("TextLabel", {
-        Parent = Topbar, BackgroundTransparency = 1, Size = UDim2.new(1, -80, 1, 0),
-        Position = UDim2.fromOffset(16, 0), Font = CONFIG.FontBold, Text = CONFIG.Title,
-        TextColor3 = THEME.Text, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = Topbar,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -80, 1, 0),
+        Position = UDim2.fromOffset(16, 0),
+        Font = CONFIG.FontBold,
+        Text = CONFIG.Title,
+        TextColor3 = THEME.Text,
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Left,
     })
 
     local CloseBtn = new("TextButton", {
-        Parent = Topbar, Size = UDim2.fromOffset(24, 24),
-        Position = UDim2.new(1, -30, 0, 4), BackgroundColor3 = THEME.Tertiary,
-        BorderSizePixel = 0, Font = CONFIG.FontBold, Text = "✕",
-        TextColor3 = THEME.Text, TextSize = 13, AutoButtonColor = false,
+        Parent = Topbar,
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.new(1, -30, 0, 4),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.FontBold,
+        Text = "✕",
+        TextColor3 = THEME.Text,
+        TextSize = 13,
+        AutoButtonColor = false,
     })
     corner(CloseBtn, 6)
 
     local SettingsBtn = new("TextButton", {
-        Parent = Topbar, Size = UDim2.fromOffset(24, 24),
-        Position = UDim2.new(1, -58, 0, 4), BackgroundColor3 = THEME.Tertiary,
-        BorderSizePixel = 0, Font = CONFIG.FontBold, Text = "⚙",
-        TextColor3 = THEME.Text, TextSize = 15, AutoButtonColor = false,
+        Parent = Topbar,
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.new(1, -58, 0, 4),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.FontBold,
+        Text = "⚙",
+        TextColor3 = THEME.Text,
+        TextSize = 15,
+        AutoButtonColor = false,
     })
     corner(SettingsBtn, 6)
 
-    SettingsBtn.MouseEnter:Connect(function() tween(SettingsBtn, 0.15, { BackgroundColor3 = THEME.Accent }) end)
-    SettingsBtn.MouseLeave:Connect(function() tween(SettingsBtn, 0.15, { BackgroundColor3 = THEME.Tertiary }) end)
+    SettingsBtn.MouseEnter:Connect(function()
+        tween(SettingsBtn, 0.15, { BackgroundColor3 = THEME.Accent })
+    end)
+    SettingsBtn.MouseLeave:Connect(function()
+        tween(SettingsBtn, 0.15, { BackgroundColor3 = THEME.Tertiary })
+    end)
 
-    -- Botão de pesquisa
+    --==============================================
+    -- BOTÃO DE PESQUISA
+    --==============================================
     local SearchBtn = new("TextButton", {
-        Parent = Topbar, Size = UDim2.fromOffset(24, 24),
-        Position = UDim2.new(1, -86, 0, 4), BackgroundColor3 = THEME.Tertiary,
-        BorderSizePixel = 0, Font = CONFIG.FontBold, Text = "🔍",
-        TextColor3 = THEME.Text, TextSize = 14, AutoButtonColor = false,
+        Parent = Topbar,
+        Size = UDim2.fromOffset(24, 24),
+        Position = UDim2.new(1, -86, 0, 4),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.FontBold,
+        Text = "🔍",
+        TextColor3 = THEME.Text,
+        TextSize = 14,
+        AutoButtonColor = false,
     })
     corner(SearchBtn, 6)
 
-    SearchBtn.MouseEnter:Connect(function() tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Accent }) end)
-    SearchBtn.MouseLeave:Connect(function() tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Tertiary }) end)
+    SearchBtn.MouseEnter:Connect(function()
+        tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Accent })
+    end)
+    SearchBtn.MouseLeave:Connect(function()
+        tween(SearchBtn, 0.15, { BackgroundColor3 = THEME.Tertiary })
+    end)
 
+    -- Painel de pesquisa
     local SearchPanel = new("Frame", {
-        Parent = Main, Size = UDim2.new(1, 0, 0, 0), Position = UDim2.fromOffset(0, 32),
-        BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
-        ClipsDescendants = true, Visible = false, ZIndex = 8,
+        Parent = Main,
+        Size = UDim2.new(1, 0, 0, 0),
+        Position = UDim2.fromOffset(0, 32),
+        BackgroundColor3 = THEME.Secondary,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Visible = false,
+        ZIndex = 8,
     })
     corner(SearchPanel, 0)
 
     local SearchBox = new("TextBox", {
-        Parent = SearchPanel, Size = UDim2.new(1, -48, 0, 28), Position = UDim2.fromOffset(10, 6),
-        BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0, Font = CONFIG.Font,
-        PlaceholderText = "Search functions...", PlaceholderColor3 = THEME.SubText,
-        Text = "", TextColor3 = THEME.Text, TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ZIndex = 9,
+        Parent = SearchPanel,
+        Size = UDim2.new(1, -48, 0, 28),
+        Position = UDim2.fromOffset(10, 6),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.Font,
+        PlaceholderText = "Search functions...",
+        PlaceholderColor3 = THEME.SubText,
+        Text = "",
+        TextColor3 = THEME.Text,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ClearTextOnFocus = false,
+        ZIndex = 9,
     })
     corner(SearchBox, 6); padding(SearchBox, 6)
 
     local SearchClose = new("TextButton", {
-        Parent = SearchPanel, Size = UDim2.fromOffset(20, 20),
-        Position = UDim2.new(1, -28, 0, 10), BackgroundTransparency = 1,
-        BorderSizePixel = 0, Font = CONFIG.FontBold, Text = "✕",
-        TextColor3 = THEME.SubText, TextSize = 13, AutoButtonColor = false, ZIndex = 9,
+        Parent = SearchPanel,
+        Size = UDim2.fromOffset(20, 20),
+        Position = UDim2.new(1, -28, 0, 10),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Font = CONFIG.FontBold,
+        Text = "✕",
+        TextColor3 = THEME.SubText,
+        TextSize = 13,
+        AutoButtonColor = false,
+        ZIndex = 9,
     })
 
     -- Sidebar
     local Sidebar = new("ScrollingFrame", {
-        Parent = Main, Size = UDim2.new(0, 130, 1, -32), Position = UDim2.fromOffset(0, 32),
-        BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
-        ScrollBarThickness = 2, ScrollBarImageColor3 = THEME.Accent,
-        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        Parent = Main,
+        Size = UDim2.new(0, 130, 1, -32),
+        Position = UDim2.fromOffset(0, 32),
+        BackgroundColor3 = THEME.Secondary,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = THEME.Accent,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
     })
     padding(Sidebar, 6)
     new("UIListLayout", { Parent = Sidebar, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
 
     local Container = new("Frame", {
-        Parent = Main, Size = UDim2.new(1, -130, 1, -32), Position = UDim2.fromOffset(130, 32),
-        BackgroundTransparency = 1, ZIndex = 0,
+        Parent = Main,
+        Size = UDim2.new(1, -130, 1, -32),
+        Position = UDim2.fromOffset(130, 32),
+        BackgroundTransparency = 1,
+        ZIndex = 0,
     })
 
     if CONFIG.BackgroundImage then
         new("ImageLabel", {
-            Parent = Container, Size = UDim2.fromOffset(500, 300), Position = UDim2.fromOffset(0.5, 0),
-            BackgroundTransparency = 1, Image = CONFIG.BackgroundImage,
-            ImageTransparency = 0.7, ScaleType = Enum.ScaleType.Stretch,
-            ZIndex = 10, Active = false,
+            Parent = Container,
+            Size = UDim2.fromOffset(500, 300),
+            Position = UDim2.fromOffset(0.5, 0),
+            BackgroundTransparency = 1,
+            Image = CONFIG.BackgroundImage,
+            ImageTransparency = 0.7,
+            ScaleType = Enum.ScaleType.Stretch,
+            ZIndex = 10,
+            Active = false,
         })
     end
 
+    --==============================================
     -- Toggle
+    --==============================================
     local Open = true
     local function toggleUI()
         Open = not Open
         local targetSize = Open and UDim2.fromOffset(CONFIG.Width, CONFIG.Height) or UDim2.fromOffset(0, 0)
-        local targetPos = Open
-            and UDim2.new(0.5, -CONFIG.Width/2, 0.5, -CONFIG.Height/2)
-            or UDim2.new(0.5, 0, 0.5, 0)
+        local targetPos = UDim2.fromScale(0.5, 0.5)
 
         if Open then
             Main.Visible = true
@@ -522,13 +660,24 @@ local function Build(userConfig)
         else
             tween(Main, 0.25, { Size = targetSize, Position = targetPos })
             task.delay(0.26, function()
-                if not Open then Main.Visible = false end
+                if not Open then
+                    Main.Visible = false
+                end
             end)
         end
     end
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
-    -- Drag / Toggle do botão flutuante
+    --==============================================
+    -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
+    -- IDÊNTICO ao Shift Lock:
+    --   - Draggable = true  → Roblox move o ToggleButton sozinho
+    --   - InputBegan/InputChanged/InputEnded no próprio botão
+    --     apenas para distinguir clique vs drag
+    --   - Nenhum UserInputService.InputChanged/Ended aqui
+    --   - O ícone é ImageLabel filho com Scale(1,1),
+    --     então Draggable NÃO encolhe nada.
+    --==============================================
     do
         local pressPos, dragging = nil, false
 
@@ -552,7 +701,9 @@ local function Build(userConfig)
         ToggleButton.InputEnded:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
-                if not dragging then toggleUI() end
+                if not dragging then
+                    toggleUI()
+                end
                 pressPos, dragging = nil, false
             end
         end)
@@ -586,7 +737,9 @@ local function Build(userConfig)
         end)
     end
 
+    --==============================================
     -- Abas
+    --==============================================
     local Tabs = {}
 
     local PageOffset = 0
@@ -673,24 +826,41 @@ local function Build(userConfig)
     end)
 
     SearchBox.FocusLost:Connect(function()
-        if SearchBox.Text == "" then applySearchFilter("") end
+        if SearchBox.Text == "" then
+            applySearchFilter("")
+        end
     end)
 
+    --==============================================
+    -- Criação de abas
+    --==============================================
     local function CreateTab(name)
         local button = new("TextButton", {
-            Parent = Sidebar, Size = UDim2.new(1, 0, 0, 28),
-            BackgroundColor3 = THEME.Tertiary, BackgroundTransparency = 1,
-            BorderSizePixel = 0, Font = CONFIG.Font, Text = "  " .. name,
-            TextColor3 = THEME.SubText, TextSize = 13,
-            TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
+            Parent = Sidebar,
+            Size = UDim2.new(1, 0, 0, 28),
+            BackgroundColor3 = THEME.Tertiary,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Font = CONFIG.Font,
+            Text = "  " .. name,
+            TextColor3 = THEME.SubText,
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            AutoButtonColor = false,
         })
         corner(button, 6)
 
         local page = new("ScrollingFrame", {
-            Parent = Container, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 0),
-            BackgroundTransparency = 1, BorderSizePixel = 0,
-            ScrollBarThickness = 3, ScrollBarImageColor3 = THEME.Accent,
-            CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false,
+            Parent = Container,
+            Size = UDim2.fromScale(1, 1),
+            Position = UDim2.fromOffset(0, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = THEME.Accent,
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            Visible = false,
         })
         padding(page, 10)
         new("UIListLayout", { Parent = page, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -774,7 +944,8 @@ local function Build(userConfig)
                 Parent = page, Size = UDim2.new(1, 0, 0, 30),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
                 Font = CONFIG.FontBold, Text = text,
-                TextColor3 = Color3.new(1, 1, 1), TextSize = 13, AutoButtonColor = false,
+                TextColor3 = Color3.new(1, 1, 1), TextSize = 13,
+                AutoButtonColor = false,
             })
             corner(btn, 6)
             btn.MouseEnter:Connect(function()
@@ -822,19 +993,29 @@ local function Build(userConfig)
 
             RuntimeConfig[configKey] = state
             ControlRegistry[configKey] = function(newValue)
-                if type(newValue) ~= "boolean" then return end
+                if type(newValue) ~= "boolean" then
+                    return
+                end
                 state = newValue
                 switch.BackgroundColor3 = state and THEME.Accent or THEME.Tertiary
                 knob.Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.fromOffset(3, 3)
-                if callback then pcall(callback, state) end
+                if callback then
+                    pcall(callback, state)
+                end
             end
 
             switch.MouseButton1Click:Connect(function()
                 state = not state
-                tween(switch, 0.15, { BackgroundColor3 = state and THEME.Accent or THEME.Tertiary })
-                tween(knob, 0.15, { Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.fromOffset(3, 3) })
+                tween(switch, 0.15, {
+                    BackgroundColor3 = state and THEME.Accent or THEME.Tertiary
+                })
+                tween(knob, 0.15, {
+                    Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.fromOffset(3, 3)
+                })
                 saveValue(configKey, state)
-                if callback then pcall(callback, state) end
+                if callback then
+                    pcall(callback, state)
+                end
             end)
 
             local validAutoLoadProfile = ProfileData.AutoLoad
@@ -845,7 +1026,9 @@ local function Build(userConfig)
                 and SavedConfig[configKey] ~= nil and callback then
                 local initialState = state
                 task.defer(function()
-                    if state == initialState then pcall(callback, initialState) end
+                    if state == initialState then
+                        pcall(callback, initialState)
+                    end
                 end)
             end
         end
@@ -1025,9 +1208,13 @@ local function Build(userConfig)
                     AutoButtonColor = false, ZIndex = 11,
                 })
                 corner(item, 4)
-                item.MouseEnter:Connect(function() tween(item, 0.1, { BackgroundTransparency = 0 }) end)
+                item.MouseEnter:Connect(function()
+                    tween(item, 0.1, { BackgroundTransparency = 0 })
+                end)
                 item.MouseLeave:Connect(function()
-                    if opt ~= selected then tween(item, 0.1, { BackgroundTransparency = 1 }) end
+                    if opt ~= selected then
+                        tween(item, 0.1, { BackgroundTransparency = 1 })
+                    end
                 end)
                 item.MouseButton1Click:Connect(function()
                     selected = opt
@@ -1062,7 +1249,9 @@ local function Build(userConfig)
         return API
     end
 
-    -- Aba Settings
+    --==============================================
+    -- ABA DE CONFIGURAÇÕES / PERFIS
+    --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
     SettingsTab.button.Visible = false
@@ -1071,35 +1260,58 @@ local function Build(userConfig)
 
     local selectedProfile = ProfileData.LastSelected
     local ProfileSelectorFrame = new("Frame", {
-        Parent = SettingsTab.page, Size = UDim2.new(1, 0, 0, 52),
-        BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0, ZIndex = 20,
+        Parent = SettingsTab.page,
+        Size = UDim2.new(1, 0, 0, 52),
+        BackgroundColor3 = THEME.Secondary,
+        BorderSizePixel = 0,
+        ZIndex = 20,
     })
     corner(ProfileSelectorFrame, 6); padding(ProfileSelectorFrame, 8)
 
     new("TextLabel", {
-        Parent = ProfileSelectorFrame, BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 14), Font = CONFIG.FontBold,
-        Text = "Configuration", TextColor3 = THEME.Text,
-        TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
+        Parent = ProfileSelectorFrame,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 14),
+        Font = CONFIG.FontBold,
+        Text = "Configuration",
+        TextColor3 = THEME.Text,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 21,
     })
 
     local ProfileSelector = new("TextButton", {
-        Parent = ProfileSelectorFrame, Size = UDim2.new(1, 0, 0, 26),
-        Position = UDim2.fromOffset(0, 18), BackgroundColor3 = THEME.Tertiary,
-        BorderSizePixel = 0, Font = CONFIG.Font,
+        Parent = ProfileSelectorFrame,
+        Size = UDim2.new(1, 0, 0, 26),
+        Position = UDim2.fromOffset(0, 18),
+        BackgroundColor3 = THEME.Tertiary,
+        BorderSizePixel = 0,
+        Font = CONFIG.Font,
         Text = "  " .. (selectedProfile ~= "" and selectedProfile or "No configuration"),
-        TextColor3 = THEME.Text, TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false, ZIndex = 21,
+        TextColor3 = THEME.Text,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = false,
+        ZIndex = 21,
     })
     corner(ProfileSelector, 6)
 
     local ProfileList = new("Frame", {
-        Parent = ProfileSelectorFrame, Size = UDim2.new(1, 0, 0, 0),
-        Position = UDim2.new(0, 0, 1, 22), BackgroundColor3 = THEME.Background,
-        BorderSizePixel = 0, Visible = false, ZIndex = 30, ClipsDescendants = true,
+        Parent = ProfileSelectorFrame,
+        Size = UDim2.new(1, 0, 0, 0),
+        Position = UDim2.new(0, 0, 1, 22),
+        BackgroundColor3 = THEME.Background,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 30,
+        ClipsDescendants = true,
     })
     corner(ProfileList, 6); stroke(ProfileList, THEME.Stroke); padding(ProfileList, 4)
-    new("UIListLayout", { Parent = ProfileList, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
+    new("UIListLayout", {
+        Parent = ProfileList,
+        Padding = UDim.new(0, 2),
+        SortOrder = Enum.SortOrder.LayoutOrder
+    })
 
     local function refreshProfileList()
         for _, child in ipairs(ProfileList:GetChildren()) do
@@ -1107,17 +1319,25 @@ local function Build(userConfig)
         end
 
         local names = {}
-        for name in pairs(ProfileData.Profiles) do table.insert(names, name) end
+        for name in pairs(ProfileData.Profiles) do
+            table.insert(names, name)
+        end
         table.sort(names)
 
         for _, name in ipairs(names) do
             local item = new("TextButton", {
-                Parent = ProfileList, Size = UDim2.new(1, 0, 0, 24),
+                Parent = ProfileList,
+                Size = UDim2.new(1, 0, 0, 24),
                 BackgroundColor3 = THEME.Secondary,
                 BackgroundTransparency = name == selectedProfile and 0 or 1,
-                BorderSizePixel = 0, Font = CONFIG.Font, Text = "  " .. name,
-                TextColor3 = THEME.Text, TextSize = 12,
-                TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false, ZIndex = 31,
+                BorderSizePixel = 0,
+                Font = CONFIG.Font,
+                Text = "  " .. name,
+                TextColor3 = THEME.Text,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                AutoButtonColor = false,
+                ZIndex = 31,
             })
             corner(item, 4)
             item.MouseButton1Click:Connect(function()
@@ -1172,7 +1392,9 @@ local function Build(userConfig)
             ProfileData.LastSelected = selectedProfile
             saveProfiles()
             AutoLoadButton.Text = ProfileData.AutoLoad and "Auto Load: ON" or "Auto Load: OFF"
-            if ProfileData.AutoLoad then applyProfile(selectedProfile) end
+            if ProfileData.AutoLoad then
+                applyProfile(selectedProfile)
+            end
         end
     )
 
@@ -1208,7 +1430,8 @@ local function Build(userConfig)
     if ProfileData.AutoLoad and selectedProfile ~= "" and ProfileData.Profiles[selectedProfile] then
         local delay = tonumber(CONFIG.AutoLoadDelay) or 3
         task.delay(delay, function()
-            if ProfileData.AutoLoad and selectedProfile ~= ""
+            if ProfileData.AutoLoad
+                and selectedProfile ~= ""
                 and ProfileData.Profiles[selectedProfile] then
                 applyProfile(selectedProfile)
             end
@@ -1235,7 +1458,9 @@ local function Build(userConfig)
 
         ConfigFileName = ConfigFileName,
         ProfileFileName = ProfileFileName,
-        SaveConfig = function() return saveConfig(ConfigFileName, RuntimeConfig) end,
+        SaveConfig = function()
+            return saveConfig(ConfigFileName, RuntimeConfig)
+        end,
         LoadConfig = function()
             SavedConfig = loadSavedConfig(ConfigFileName)
             for key, value in pairs(SavedConfig) do
@@ -1252,17 +1477,23 @@ local function Build(userConfig)
             ProfileData.LastSelected = name
             return saveProfiles()
         end,
-        LoadNamedConfig = function(name) return applyProfile(tostring(name or "")) end,
+        LoadNamedConfig = function(name)
+            return applyProfile(tostring(name or ""))
+        end,
         DeleteConfig = function(name)
             name = tostring(name or "")
             if not ProfileData.Profiles[name] then return false end
             ProfileData.Profiles[name] = nil
-            if ProfileData.LastSelected == name then ProfileData.LastSelected = "" end
+            if ProfileData.LastSelected == name then
+                ProfileData.LastSelected = ""
+            end
             return saveProfiles()
         end,
         GetConfigs = function()
             local names = {}
-            for name in pairs(ProfileData.Profiles) do table.insert(names, name) end
+            for name in pairs(ProfileData.Profiles) do
+                table.insert(names, name)
+            end
             table.sort(names)
             return names
         end,
