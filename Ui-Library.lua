@@ -31,21 +31,20 @@ local DEFAULT_CONFIG = {
     BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
-    -- Offset base = 0. O valor final é OrbitOffsetX * scale.
-    -- Tela pequena → offset ~0; tela grande → offset maior.
+    -- Offset fixo do orbe (pixels). Não muda com a tela.
     OrbitOffsetX = 0,
-    -- Raio base do orbe. Também é multiplicado por scale.
+    -- Raio fixo da órbita (pixels, no espaço do pivot).
     OrbitRadius = 52,
     OrbitSpeed = 3,
-    OrbitIconSize = 60,
+    -- Tamanho do ícone orbital como fração do tamanho do pivot.
+    -- 1 = do mesmo tamanho do botão flutuante.
+    OrbitIconScale = 0.6,
     Width = 780,
     Height = 450,
 
-    -- Botão flutuante (aumentado)
-    ToggleButtonWidth = 74,
-    ToggleButtonHeight = 70,
+    ToggleButtonWidth = 140,
+    ToggleButtonHeight = 133,
 
-    -- Largura da tela em que o design foi pensado.
     ReferenceScreenWidth = 1080,
 
     Theme = {
@@ -289,7 +288,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE (140×133)
+    -- BOTÃO FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 140
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 133
@@ -325,28 +324,16 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ORBE
-    -- Raio e offset são multiplicados pelo scale da tela.
-    -- Em tela pequena o offset tende a 0; em tela grande cresce.
+    -- ORBE (offset fixo, sem escala dinâmica)
     --==============================================
     local OrbitController = nil
-    local ORBIT_RADIUS_BASE = tonumber(CONFIG.OrbitRadius) or 52
-    local ORBIT_OFFSET_X_BASE = tonumber(CONFIG.OrbitOffsetX) or 0
-    local ORBIT_ICON_SIZE = tonumber(CONFIG.OrbitIconSize) or 60
-    local ORBIT_SPEED = tonumber(CONFIG.OrbitSpeed) or 3
-    if ORBIT_SPEED <= 0 then ORBIT_SPEED = 3 end
-
-    local orbitIconInstance = nil
-    local function updateOrbitGeometry(scale)
-        if not orbitIconInstance then return end
-        local radius = ORBIT_RADIUS_BASE * scale
-        local offsetX = ORBIT_OFFSET_X_BASE * scale
-        -- Guarda os valores efetivos para o loop do Heartbeat.
-        orbitIconInstance:SetAttribute("_orbitRadius", radius)
-        orbitIconInstance:SetAttribute("_orbitOffsetX", offsetX)
-    end
-
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
+        local radius      = tonumber(CONFIG.OrbitRadius)   or 52
+        local offsetX     = tonumber(CONFIG.OrbitOffsetX)  or 0
+        local iconScale   = tonumber(CONFIG.OrbitIconScale) or 0.6
+        local speed       = tonumber(CONFIG.OrbitSpeed)    or 3
+        if speed <= 0 then speed = 3 end
+
         local orbitPivot = new("Frame", {
             Parent = ScreenGui,
             Size = ToggleButton.Size,
@@ -358,13 +345,16 @@ local function Build(userConfig)
             ClipsDescendants = false,
         })
 
+        -- O UIScale do pivot escala o pivot E seus filhos.
         OrbitScale = new("UIScale", { Parent = orbitPivot, Scale = 1 })
 
-        orbitIconInstance = new("ImageLabel", {
+        -- Usamos fromScale em relação ao pivot, para que o ícone
+        -- acompanhe o UIScale do pivot (escala proporcional à tela).
+        local orbitIcon = new("ImageLabel", {
             Parent = orbitPivot,
-            Size = UDim2.fromOffset(ORBIT_ICON_SIZE, ORBIT_ICON_SIZE),
+            Size = UDim2.fromScale(iconScale, iconScale),
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, 0, 0.5, -ORBIT_RADIUS_BASE),
+            Position = UDim2.new(0.5, offsetX, 0.5, -radius),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Image = CONFIG.OrbitImage,
@@ -385,25 +375,23 @@ local function Build(userConfig)
         local lastAppliedAngle = -1
 
         local function updateIconPosition()
-            local radius = orbitIconInstance:GetAttribute("_orbitRadius") or ORBIT_RADIUS_BASE
-            local offsetX = orbitIconInstance:GetAttribute("_orbitOffsetX") or ORBIT_OFFSET_X_BASE
+            -- Offset fixo: não depende da tela. Não multiplica por scale.
             local px = orbitPivot.AbsoluteSize.X * 0.5 + offsetX + math.cos(math.rad(angle)) * radius
             local py = orbitPivot.AbsoluteSize.Y * 0.5 + math.sin(math.rad(angle)) * radius
-            orbitIconInstance.Position = UDim2.fromOffset(px, py)
-            orbitIconInstance.Rotation = 0
+            orbitIcon.Position = UDim2.fromOffset(px, py)
+            orbitIcon.Rotation = 0
         end
 
         local function startLoop()
             if connection then return end
             connection = RunService.Heartbeat:Connect(function(dt)
-                angle = (angle + (360 / ORBIT_SPEED) * dt) % 360
+                angle = (angle + (360 / speed) * dt) % 360
                 if math.abs(angle - lastAppliedAngle) < 0.5 then return end
                 lastAppliedAngle = angle
                 updateIconPosition()
             end)
         end
 
-        updateOrbitGeometry(1)   -- valores iniciais
         updateIconPosition()
         startLoop()
 
@@ -412,8 +400,6 @@ local function Build(userConfig)
 
         OrbitController = {
             sync = syncOrbit,
-            updateGeometry = updateOrbitGeometry,
-            refresh = updateIconPosition,
             destroy = function()
                 if connection then connection:Disconnect(); connection = nil end
                 if orbitPivot then orbitPivot:Destroy() end
@@ -440,7 +426,6 @@ local function Build(userConfig)
     local MainScale = new("UIScale", { Parent = Main, Scale = 1 })
 
     local REFERENCE_SCREEN_WIDTH = tonumber(CONFIG.ReferenceScreenWidth) or 1080
-    local currentScale = 1
 
     local viewportConnection
     local cameraConnection
@@ -453,17 +438,10 @@ local function Build(userConfig)
         if screenW <= 0 then return end
         local scale = screenW / REFERENCE_SCREEN_WIDTH
         scale = math.clamp(scale, 0.3, 2.0)
-        currentScale = scale
 
         MainScale.Scale = scale
         ToggleScale.Scale = scale
         if OrbitScale then OrbitScale.Scale = scale end
-
-        -- Atualiza raio/offset efetivos do orbe com a nova escala.
-        if OrbitController then
-            OrbitController.updateGeometry(scale)
-            OrbitController.refresh()
-        end
     end
 
     local function bindCurrentCamera()
