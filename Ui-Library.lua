@@ -42,8 +42,8 @@ local DEFAULT_CONFIG = {
     Height = 450,
 
     -- Botão flutuante (aumentado)
-    ToggleButtonWidth = 140,
-    ToggleButtonHeight = 133,
+    ToggleButtonWidth = 100,
+    ToggleButtonHeight = 96,
 
     -- Largura da tela em que o design foi pensado.
     ReferenceScreenWidth = 1080,
