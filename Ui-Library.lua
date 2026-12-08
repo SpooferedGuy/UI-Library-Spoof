@@ -38,6 +38,11 @@ local DEFAULT_CONFIG = {
     Width = 520,
     Height = 300,
 
+    -- Resolução de referência: tudo é desenhado como se a tela fosse 1280x720.
+    -- O UIScale ajusta proporcionalmente para o tamanho real.
+    ReferenceWidth = 1280,
+    ReferenceHeight = 720,
+
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
         Secondary  = Color3.fromRGB(35, 35, 42),
@@ -312,10 +317,54 @@ local function Build(userConfig)
     })
 
     --==============================================
+    -- ESCALA GLOBAL (responsiva para qualquer tela)
+    -- A GUI é desenhada em pixels de referência (1280x720).
+    -- O UIScale ajusta proporcionalmente ao tamanho real da tela,
+    -- assim 520x300 sempre ocupa a mesma fração visual.
+    --==============================================
+    local UIScale = new("UIScale", {
+        Parent = ScreenGui,
+        Scale = 1,
+    })
+
+    local REF_W = tonumber(CONFIG.ReferenceWidth) or 1280
+    local REF_H = tonumber(CONFIG.ReferenceHeight) or 720
+
+    local function updateScale()
+        local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+            or UserInputService:GetViewportSize()
+        if not viewport or viewport.X <= 0 or viewport.Y <= 0 then return end
+
+        -- Escala = min(largura, altura) relativa à referência.
+        -- min() evita que em telas muito largas ou muito altas
+        -- a GUI estoure a dimensão menor.
+        local scaleX = viewport.X / REF_W
+        local scaleY = viewport.Y / REF_H
+        local s = math.min(scaleX, scaleY)
+
+        -- Limita para a GUI não sumir em telas minúsculas
+        -- nem virar gigante em telas 4K (opcional, mas seguro).
+        s = math.clamp(s, 0.45, 1.75)
+
+        UIScale.Scale = s
+    end
+
+    updateScale()
+
+    local cameraConn
+    if workspace.CurrentCamera then
+        cameraConn = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+    end
+    local viewportConn = workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+        if cameraConn then cameraConn:Disconnect() end
+        if workspace.CurrentCamera then
+            cameraConn = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+        end
+        updateScale()
+    end)
+
+    --==============================================
     -- BOTÃO FLUTUANTE
-    -- Sem Image e sem ScaleType: o ícone é um ImageLabel filho
-    -- com Size = (1,1) em Scale, então NUNCA redimensiona,
-    -- mesmo com Draggable ativo.
     --==============================================
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -627,13 +676,6 @@ local function Build(userConfig)
 
     --==============================================
     -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
-    -- IDÊNTICO ao Shift Lock:
-    --   - Draggable = true  → Roblox move o ToggleButton sozinho
-    --   - InputBegan/InputChanged/InputEnded no próprio botão
-    --     apenas para distinguir clique vs drag
-    --   - Nenhum UserInputService.InputChanged/Ended aqui
-    --   - O ícone é ImageLabel filho com Scale(1,1),
-    --     então Draggable NÃO encolhe nada.
     --==============================================
     do
         local pressPos, dragging = nil, false
