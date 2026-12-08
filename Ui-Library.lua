@@ -608,18 +608,22 @@ local function Build(userConfig)
 
     --==============================================
     -- DRAG / TOGGLE DO BOTÃO FLUTUANTE
-    -- Lógica idêntica à referência:
-    --   pressPos / dragging locais
-    --   threshold por Magnitude > 10
-    --   InputBegan no botão, InputChanged/InputEnded globais filtrados por pressActive
+    -- Lógica EXATA da referência (shift lock):
+    --   - InputBegan no próprio botão
+    --   - InputChanged no próprio botão  ← imune a movimento de câmera no mobile
+    --   - InputEnded no próprio botão
+    -- No PC, GuiObject.InputChanged não entrega MouseMovement;
+    -- para manter o drag no PC, um InputChanged global é usado APENAS
+    -- para MouseMovement (que não conflita com a câmera, pois a câmera
+    -- só move com botão direito).
     --==============================================
     do
-        local pressPos = nil        -- posição inicial do toque
-        local dragging = false      -- true quando passou do threshold
-        local dragStart = nil       -- posição inicial p/ calcular delta do drag
-        local startPos = nil        -- posição do botão no início do drag
-        local pressActive = false   -- true somente enquanto o toque começou no botão
-        local DRAG_THRESHOLD = 10   -- mesmo threshold da referência
+        local pressPos = nil
+        local dragging = false
+        local dragStart = nil
+        local startPos = nil
+        local pressActive = false
+        local DRAG_THRESHOLD = 10
 
         local function resetPress()
             pressPos = nil
@@ -640,15 +644,12 @@ local function Build(userConfig)
             end
         end)
 
-        -- Movimento: global, mas só age se o press começou no botão
-        UserInputService.InputChanged:Connect(function(input)
+        -- TOUCH: igual à referência (InputChanged do próprio botão).
+        -- Movimento de câmera NÃO chega aqui.
+        ToggleButton.InputChanged:Connect(function(input)
             if not pressActive then return end
-            if input.UserInputType ~= Enum.UserInputType.MouseMovement
-                and input.UserInputType ~= Enum.UserInputType.Touch then
-                return
-            end
+            if input.UserInputType ~= Enum.UserInputType.Touch then return end
 
-            -- Threshold por magnitude (igual referência)
             if not dragging then
                 if (input.Position - pressPos).Magnitude > DRAG_THRESHOLD then
                     dragging = true
@@ -666,28 +667,50 @@ local function Build(userConfig)
             end
         end)
 
-        -- Soltar: global, mas só age se o press começou no botão.
-        -- Verifica se o ponto do InputEnded está DENTRO do botão para confirmar clique.
-        UserInputService.InputEnded:Connect(function(input)
+        -- MOUSE: InputChanged global, mas só para MouseMovement
+        -- enquanto pressActive (evita conflito com câmera no mobile).
+        UserInputService.InputChanged:Connect(function(input)
             if not pressActive then return end
-            if input.UserInputType ~= Enum.UserInputType.MouseButton1
-                and input.UserInputType ~= Enum.UserInputType.Touch then
-                return
-            end
+            if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 
-            local shouldToggle = false
             if not dragging then
-                -- Confirma que o soltar ocorreu sobre o botão (evita swipe que saiu)
-                local pos = ToggleButton.AbsolutePosition
-                local size = ToggleButton.AbsoluteSize
-                local p = input.Position
-                local inside = p.X >= pos.X and p.X <= pos.X + size.X
-                            and p.Y >= pos.Y and p.Y <= pos.Y + size.Y
-                if inside then
-                    shouldToggle = true
+                if (input.Position - pressPos).Magnitude > DRAG_THRESHOLD then
+                    dragging = true
                 end
             end
 
+            if dragging then
+                local delta = input.Position - dragStart
+                ToggleButton.Position = UDim2.new(
+                    startPos.X.Scale, startPos.X.Offset + delta.X,
+                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+                if OrbitController then
+                    OrbitController.sync()
+                end
+            end
+        end)
+
+        -- TOUCH: InputEnded do próprio botão (filtrado pelo Roblox).
+        ToggleButton.InputEnded:Connect(function(input)
+            if not pressActive then return end
+            if input.UserInputType ~= Enum.UserInputType.Touch then return end
+
+            local shouldToggle = (not dragging)
+            resetPress()
+            if OrbitController then
+                OrbitController.sync()
+            end
+            if shouldToggle then
+                toggleUI()
+            end
+        end)
+
+        -- MOUSE: InputEnded global, mas só se pressActive e for MouseButton1.
+        UserInputService.InputEnded:Connect(function(input)
+            if not pressActive then return end
+            if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+
+            local shouldToggle = (not dragging)
             resetPress()
             if OrbitController then
                 OrbitController.sync()
@@ -731,7 +754,6 @@ local function Build(userConfig)
     --==============================================
     local Tabs = {}
 
-    -- Offset dinâmico de páginas (para a barra de pesquisa)
     local PageOffset = 0
     local function adjustPageOffsets(offset)
         PageOffset = offset
