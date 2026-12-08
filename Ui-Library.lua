@@ -38,6 +38,12 @@ local DEFAULT_CONFIG = {
     Width = 520,
     Height = 300,
 
+    -- Referência de design: a GUI foi pensada para 1280x720.
+    -- O UIScale mantém a MESMA FRAÇÃO da tela em qualquer device,
+    -- então o tamanho visual percebido é idêntico em PC e celular.
+    ReferenceWidth = 1280,
+    ReferenceHeight = 720,
+
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
         Secondary  = Color3.fromRGB(35, 35, 42),
@@ -312,16 +318,60 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- ESCALA FIXA EM 1.0 (TAMANHO ORIGINAL SEMPRE)
-    -- Sempre 520x300 px, independente do dispositivo.
-    -- Se a tela for menor que a GUI, o conteúdo interno
-    -- rola (a Sidebar e as páginas já são ScrollingFrame).
-    -- Nenhuma redução automática é aplicada.
+    -- ESCALA RESPONSIVA POR FRAÇÃO DE TELA
+    -- A GUI ocupa SEMPRE a mesma fração do viewport,
+    -- mantendo o tamanho visual percebido idêntico
+    -- em PC, tablet e celular.
+    --
+    -- Base: 520x300 em uma tela de referência 1280x720
+    -- -> 40.6% da largura e 41.6% da altura.
     --==============================================
     local UIScale = new("UIScale", {
         Parent = ScreenGui,
         Scale = 1,
     })
+
+    local BASE_W = tonumber(CONFIG.Width)  or 520
+    local BASE_H = tonumber(CONFIG.Height) or 300
+    local REF_W  = tonumber(CONFIG.ReferenceWidth)  or 1280
+    local REF_H  = tonumber(CONFIG.ReferenceHeight) or 720
+
+    local function updateScale()
+        local cam = workspace.CurrentCamera
+        local vp = (cam and cam.ViewportSize) or UserInputService:GetViewportSize()
+        if not vp or vp.X <= 0 or vp.Y <= 0 then return end
+
+        -- Fração que a GUI deve ocupar em relação à referência
+        local fracW = BASE_W / REF_W
+        local fracH = BASE_H / REF_H
+
+        -- Tamanho-alvo em px desta tela
+        local targetW = vp.X * fracW
+        local targetH = vp.Y * fracH
+
+        -- Escala = tamanho-alvo / tamanho-base de design
+        -- min() para caber nas duas dimensões
+        local s = math.min(targetW / BASE_W, targetH / BASE_H)
+
+        -- Piso/teto de segurança para não sumir nem virar monstro
+        s = math.clamp(s, 0.5, 3.0)
+
+        UIScale.Scale = s
+    end
+
+    updateScale()
+
+    local cameraConn
+    local function bindCamera()
+        if cameraConn then cameraConn:Disconnect() end
+        local cam = workspace.CurrentCamera
+        if cam then
+            cameraConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+        end
+        updateScale()
+    end
+    bindCamera()
+    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
 
     --==============================================
     -- BOTÃO FLUTUANTE
