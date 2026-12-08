@@ -367,6 +367,7 @@ local function Build(userConfig)
         local connection
         local lastAppliedAngle = -1
 
+        -- Calcula em coordenadas LOCAIS (pré-escala).
         local function updateIconPosition()
             local pivotW = orbitPivot.Size.X.Offset
             local pivotH = orbitPivot.Size.Y.Offset
@@ -426,9 +427,6 @@ local function Build(userConfig)
 
     --==============================================
     -- ESCALA PROPORCIONAL À TELA
-    -- Robusta a jogos que mudam a escala do GUI
-    -- de propósito (UIScale global, PlayerGui
-    -- redimensionado, ViewportSize travado, etc.)
     --==============================================
     local MainScale = new("UIScale", { Parent = Main, Scale = 1 })
 
@@ -436,64 +434,15 @@ local function Build(userConfig)
 
     local viewportConnection
     local cameraConnection
-    local playerGuiConnection
-
-    -- Soma todos os UIScale aplicados em ancestrais do nosso
-    -- ScreenGui. Se o jogo colocou um UIScale no PlayerGui,
-    -- nosso AbsoluteSize já vem multiplicado por ele.
-    local function getInheritedGuiScale()
-        local scale = 1
-        local node = ScreenGui.Parent
-        while node and node ~= game do
-            local uiScale = node:FindFirstChildOfClass("UIScale")
-            if uiScale then
-                scale = scale * uiScale.Scale
-            end
-            node = node.Parent
-        end
-        return scale
-    end
-
-    -- Retorna a maior largura confiável entre:
-    --   - AbsoluteSize do nosso ScreenGui
-    --   - ViewportSize do Camera
-    --   - AbsoluteSize do PlayerGui
-    -- Em jogos que encolhem o AbsoluteSize artificialmente,
-    -- o ViewportSize/PlayerGui ainda reportam o real.
-    local function getRealScreenWidth()
-        local camera = workspace.CurrentCamera
-        local best = 0
-
-        local absW = ScreenGui.AbsoluteSize.X
-        if absW and absW > best then best = absW end
-
-        if camera and camera.ViewportSize.X > best then
-            best = camera.ViewportSize.X
-        end
-
-        local pgW = playerGui and playerGui.AbsoluteSize.X or 0
-        if pgW and pgW > best then best = pgW end
-
-        if best <= 0 then return nil end
-        return best
-    end
 
     local function updateLibraryScale()
-        local screenW = getRealScreenWidth()
-        if not screenW then return end
-
-        -- Compensa UIScale herdado do jogo: se o jogo aplicou
-        -- UIScale 0.8 no PlayerGui, AbsoluteSize já está
-        -- multiplicado por 0.8. Dividir pelo fator herdado
-        -- devolve o tamanho real antes da escala do jogo.
-        local inherited = getInheritedGuiScale()
-        if inherited ~= 1 and inherited > 0 then
-            screenW = screenW / inherited
-        end
-
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local screenW = ScreenGui.AbsoluteSize.X
+        if screenW <= 0 then screenW = camera.ViewportSize.X end
+        if screenW <= 0 then return end
         local scale = screenW / REFERENCE_SCREEN_WIDTH
         scale = math.clamp(scale, 0.3, 2.0)
-
         MainScale.Scale = scale
         ToggleScale.Scale = scale
         if OrbitScale then OrbitScale.Scale = scale end
@@ -515,38 +464,8 @@ local function Build(userConfig)
     bindCurrentCamera()
     cameraConnection = workspace:GetPropertyChangedSignal("CurrentCamera")
         :Connect(bindCurrentCamera)
-
-    -- ScreenGui mudou de tamanho (inclui mudanças de escala aplicadas pelo jogo)
     ScreenGui:GetPropertyChangedSignal("AbsoluteSize")
         :Connect(updateLibraryScale)
-
-    -- PlayerGui redimensionado (o jogo pode mudar o GUI inteiro)
-    if playerGui then
-        playerGuiConnection = playerGui:GetPropertyChangedSignal("AbsoluteSize")
-            :Connect(updateLibraryScale)
-    end
-
-    -- Se o jogo ajustar o UIScale global dinamicamente, detecta
-    local function watchAncestorScales()
-        local node = ScreenGui.Parent
-        while node and node ~= game do
-            local uiScale = node:FindFirstChildOfClass("UIScale")
-            if uiScale then
-                uiScale:GetPropertyChangedSignal("Scale"):Connect(updateLibraryScale)
-            end
-            node = node.Parent
-        end
-    end
-    watchAncestorScales()
-
-    -- Polling de segurança: alguns jogos mudam a escala sem disparar
-    -- nenhum evento. Custa quase nada e corrige eventualmente.
-    task.spawn(function()
-        while ScreenGui and ScreenGui.Parent do
-            task.wait(1)
-            updateLibraryScale()
-        end
-    end)
 
     corner(Main, 14); stroke(Main, THEME.Stroke, 1)
 
