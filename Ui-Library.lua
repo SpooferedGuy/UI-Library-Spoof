@@ -438,12 +438,53 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    -- Tamanho fixo: a Library mantém exatamente as dimensões configuradas
-    -- em pixels, sem variar conforme a resolução ou o tamanho da tela.
+    -- Escala responsiva baseada na largura real da viewport do Roblox.
+    -- Quando a área disponível aumenta (por exemplo, ao alterar o "Menor
+    -- largura" do Android), a janela cresce junto em vez de parecer menor.
+    -- O limite evita que a janela fique desproporcional em telas muito grandes.
     local MainScale = new("UIScale", {
         Parent = Main,
         Scale = 1,
     })
+
+    local REFERENCE_VIEWPORT_WIDTH = 520
+    local MIN_LIBRARY_SCALE = 0.75
+    local MAX_LIBRARY_SCALE = 1.5
+
+    local viewportConnection
+    local cameraConnection
+
+    local function updateLibraryScale()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
+        local viewportWidth = camera.ViewportSize.X
+        if viewportWidth <= 0 then return end
+
+        local scale = viewportWidth / REFERENCE_VIEWPORT_WIDTH
+        MainScale.Scale = math.clamp(
+            scale,
+            MIN_LIBRARY_SCALE,
+            MAX_LIBRARY_SCALE
+        )
+    end
+
+    local function bindCurrentCamera()
+        if viewportConnection then
+            viewportConnection:Disconnect()
+            viewportConnection = nil
+        end
+
+        local camera = workspace.CurrentCamera
+        if camera then
+            viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLibraryScale)
+        end
+
+        updateLibraryScale()
+    end
+
+    bindCurrentCamera()
+    cameraConnection = workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCurrentCamera)
 
     corner(Main, 10); stroke(Main, THEME.Stroke, 1)
 
