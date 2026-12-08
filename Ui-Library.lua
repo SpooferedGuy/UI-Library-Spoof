@@ -31,15 +31,15 @@ local DEFAULT_CONFIG = {
     BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
     OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
     OrbitEnabled = true,
-    OrbitRadius = 52,
-    OrbitOffsetX = -9,
+    OrbitRadius = 68,
+    OrbitOffsetX = -12,
     OrbitSpeed = 3,
-    OrbitIconSize = 60,
+    OrbitIconSize = 78,
     Width = 780,
     Height = 450,
 
-    ToggleButtonWidth = 100,
-    ToggleButtonHeight = 95,
+    ToggleButtonWidth = 130,
+    ToggleButtonHeight = 124,
 
     ReferenceScreenWidth = 1080,
 
@@ -286,8 +286,8 @@ local function Build(userConfig)
     --==============================================
     -- BOTÃO FLUTUANTE
     --==============================================
-    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 100
-    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 95
+    local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 130
+    local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 124
 
     local ToggleButton = new("ImageButton", {
         Parent = ScreenGui,
@@ -324,9 +324,9 @@ local function Build(userConfig)
     --==============================================
     local OrbitController = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
-        local radius = tonumber(CONFIG.OrbitRadius) or 60
+        local radius = tonumber(CONFIG.OrbitRadius) or 68
         local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
-        local iconSize = tonumber(CONFIG.OrbitIconSize) or 28
+        local iconSize = tonumber(CONFIG.OrbitIconSize) or 78
         local speed = tonumber(CONFIG.OrbitSpeed) or 3
         if speed <= 0 then speed = 3 end
 
@@ -368,9 +368,6 @@ local function Build(userConfig)
         local lastAppliedAngle = -1
 
         -- Calcula em coordenadas LOCAIS (pré-escala).
-        -- Usar AbsoluteSize faria o offset divergir quando a tela muda,
-        -- porque AbsoluteSize já inclui o UIScale e o DPI, enquanto
-        -- orbitIcon.Position é local e sofre a mesma escala depois.
         local function updateIconPosition()
             local pivotW = orbitPivot.Size.X.Offset
             local pivotH = orbitPivot.Size.Y.Offset
