@@ -39,7 +39,7 @@ local DEFAULT_CONFIG = {
     Height = 450,
 
     ToggleButtonWidth = 115,
-    ToggleButtonHeight = 1159,
+    ToggleButtonHeight = 109,
 
     ReferenceScreenWidth = 1080,
 
