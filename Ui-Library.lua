@@ -27,9 +27,9 @@ ensureFolder()
 local DEFAULT_CONFIG = {
     Title = "UI Library",
     ScriptName = "CustomUILibrary",
-    IconImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
-    BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
-    OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
+    IconImage = nil,
+    BackgroundImage = nil,
+    OrbitImage = nil,
     OrbitEnabled = true,
     OrbitRadius = 60,
     OrbitOffsetX = -11,
@@ -81,14 +81,52 @@ local function toRawGithubUrl(url)
     return url
 end
 
-local ASSET_CACHE = {}
+--==============================================
+-- ARQUIVOS FIXOS (3 só, sempre os mesmos)
+--==============================================
+local ASSET_FILES = {
+    Icon       = LIBRARY_FOLDER .. "/model_icon.png",
+    Background = LIBRARY_FOLDER .. "/model_background.png",
+    Orbit      = LIBRARY_FOLDER .. "/model_orbit.png",
+}
+-- Arquivo que guarda qual modelo está atualmente em disco
+local ASSET_MODEL_FILE = LIBRARY_FOLDER .. "/model_asset_name.txt"
 
-local function carregarIcone(url, fileName)
+local function removeFile(path)
+    if type(delfile) == "function" and type(isfile) == "function" then
+        local ok, exists = pcall(isfile, path)
+        if ok and exists then
+            pcall(delfile, path)
+        end
+    end
+end
+
+local function fileExists(path)
+    if type(isfile) ~= "function" then return false end
+    local ok, exists = pcall(isfile, path)
+    return ok and exists
+end
+
+-- Retorna a URL do modelo + nome do arquivo fixo
+-- NÃO faz download. Só verifica se o arquivo já está no disco e
+-- retorna o asset correspondente.
+local function getAssetFromDisk(kind)
+    local path = ASSET_FILES[kind]
+    if not path then return nil end
+    if not fileExists(path) then return nil end
+    if type(getcustomasset) ~= "function" then return nil end
+    local ok, asset = pcall(getcustomasset, path)
+    if ok then return asset end
+    return nil
+end
+
+-- Baixa a imagem e sobrescreve o arquivo fixo (icon / background / orbit)
+local function downloadAsset(url, kind)
+    local path = ASSET_FILES[kind]
+    if not path then return nil end
     if type(url) ~= "string" or url == "" then return nil end
-    fileName = fileName or "ui_icon.png"
-    local fullPath = LIBRARY_FOLDER .. "/" .. fileName
     local rawUrl = toRawGithubUrl(url)
-    local ok, resultado = pcall(function()
+    local ok, asset = pcall(function()
         local dados = game:HttpGet(rawUrl)
         if type(dados) ~= "string" or #dados == 0 then
             error("Download vazio: " .. tostring(rawUrl))
@@ -97,28 +135,18 @@ local function carregarIcone(url, fileName)
             error("Resposta não é uma imagem (HTML): " .. tostring(rawUrl))
         end
         ensureFolder()
-        writefile(fullPath, dados)
-        return getcustomasset(fullPath)
+        -- Sobrescreve o arquivo fixo (limpa antes pra evitar cache do Roblox)
+        removeFile(path)
+        writefile(path, dados)
+        return getcustomasset(path)
     end)
-    if ok and resultado then return resultado end
-    if type(isfile) == "function" and type(getcustomasset) == "function" then
-        local ok2, res2 = pcall(function()
-            if isfile(fullPath) then return getcustomasset(fullPath) end
-        end)
-        if ok2 and res2 then return res2 end
-    end
+    if ok and asset then return asset end
     return nil
 end
 
-local function carregarIconeCached(url, fileName)
-    local key = tostring(url)
-    if ASSET_CACHE[key] then return ASSET_CACHE[key] end
-    local asset = carregarIcone(url, fileName)
-    if asset then ASSET_CACHE[key] = asset end
-    return asset
-end
-
--- Modelo visual selecionado
+--==============================================
+-- MODELOS
+--==============================================
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
 
@@ -149,39 +177,96 @@ local MODEL_ASSETS = {
     },
 }
 
-local function loadModelAssets(model)
-    local assets = MODEL_ASSETS[model] or MODEL_ASSETS.Isonash
-    return {
-        Icon = carregarIconeCached(assets.Icon, string.lower(model) .. "_icon.png"),
-        Background = carregarIconeCached(assets.Background, string.lower(model) .. "_background.png"),
-        Orbit = carregarIconeCached(assets.Orbit, string.lower(model) .. "_orbit.png"),
-    }
-end
-
-local initialAssets = loadModelAssets(SELECTED_MODEL)
-DEFAULT_CONFIG.IconImage = initialAssets.Icon
-DEFAULT_CONFIG.BackgroundImage = initialAssets.Background
-DEFAULT_CONFIG.OrbitImage = initialAssets.Orbit
-
-task.spawn(function()
-    for modelName in pairs(MODEL_ASSETS) do
-        if modelName ~= SELECTED_MODEL then
-            loadModelAssets(modelName)
-        end
-    end
-end)
-
 --==============================================
--- COR DE DESTAQUE POR MODELO (só isso muda!)
+-- COR DE DESTAQUE POR MODELO
 --==============================================
 local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),    -- vermelho
-    Malfoid = Color3.fromRGB(35, 190, 85),    -- verde
+    Isonash = Color3.fromRGB(220, 50, 50),      -- vermelho
+    Malfoid = Color3.fromRGB(35, 190, 85),      -- verde
     ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
 }
 
--- Ordem dos modelos no dropdown
 local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li" }
+
+--==============================================
+-- GESTÃO DOS ASSETS EM DISCO
+--==============================================
+-- Guarda qual modelo foi baixado (para saber se precisa re-baixar)
+local cachedModelName = nil
+
+local function readCachedModelName()
+    if cachedModelName then return cachedModelName end
+    if type(readfile) == "function" and type(isfile) == "function" then
+        local ok, content = pcall(function()
+            if isfile(ASSET_MODEL_FILE) then return readfile(ASSET_MODEL_FILE) end
+        end)
+        if ok and type(content) == "string" and content ~= "" then
+            cachedModelName = content
+            return cachedModelName
+        end
+    end
+    return nil
+end
+
+local function writeCachedModelName(name)
+    cachedModelName = name
+    if type(writefile) == "function" then
+        ensureFolder()
+        pcall(writefile, ASSET_MODEL_FILE, name)
+    end
+end
+
+-- Verifica se os 3 arquivos existem E pertencem ao modelo pedido
+local function hasModelAssetsOnDisk(model)
+    if readCachedModelName() ~= model then return false end
+    for _, path in pairs(ASSET_FILES) do
+        if not fileExists(path) then return false end
+    end
+    return true
+end
+
+-- Baixa os 3 arquivos do modelo (sobrescrevendo os fixos)
+local function downloadModelAssets(model)
+    local assets = MODEL_ASSETS[model]
+    if not assets then return nil end
+
+    local icon = downloadAsset(assets.Icon, "Icon")
+    local background = downloadAsset(assets.Background, "Background")
+    local orbit = downloadAsset(assets.Orbit, "Orbit")
+
+    if icon and background and orbit then
+        writeCachedModelName(model)
+    end
+
+    return {
+        Icon = icon,
+        Background = background,
+        Orbit = orbit,
+    }
+end
+
+-- Carrega assets do modelo: se já estão no disco e são do modelo certo, usa sem baixar
+local function loadModelAssets(model, forceDownload)
+    if MODEL_ASSETS[model] == nil then model = "Isonash" end
+
+    if not forceDownload and hasModelAssetsOnDisk(model) then
+        return {
+            Icon = getAssetFromDisk("Icon"),
+            Background = getAssetFromDisk("Background"),
+            Orbit = getAssetFromDisk("Orbit"),
+        }
+    end
+
+    -- Precisa baixar: sobrescreve os 3 arquivos fixos
+    -- (os arquivos dos modelos antigos são automaticamente substituídos)
+    return downloadModelAssets(model)
+end
+
+-- Carrega os assets iniciais do modelo salvo
+local initialAssets = loadModelAssets(SELECTED_MODEL)
+DEFAULT_CONFIG.IconImage = initialAssets and initialAssets.Icon or nil
+DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or nil
+DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
 -- UTILITÁRIOS
@@ -236,7 +321,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA
+-- PERSISTÊNCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -351,7 +436,6 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
-    -- Define o accent inicial baseado no modelo salvo
     THEME.Accent = MODEL_ACCENT[SELECTED_MODEL] or MODEL_ACCENT.Isonash
 
     local ScreenGui = new("ScreenGui", {
@@ -392,7 +476,7 @@ local function Build(userConfig)
         Position = UDim2.fromScale(0, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Image = CONFIG.IconImage,
+        Image = CONFIG.IconImage or "",
         ImageColor3 = Color3.fromRGB(255, 255, 255),
         ImageTransparency = 0,
         ScaleType = Enum.ScaleType.Fit,
@@ -404,7 +488,7 @@ local function Build(userConfig)
     --==============================================
     local OrbitController = nil
     local OrbitImageLabel = nil
-    if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
+    if CONFIG.OrbitEnabled ~= false then
         local radius = tonumber(CONFIG.OrbitRadius) or 60
         local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
         local iconSize = tonumber(CONFIG.OrbitIconSize) or 69
@@ -431,7 +515,7 @@ local function Build(userConfig)
             Position = UDim2.new(0.5, 0, 0.5, -radius),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            Image = CONFIG.OrbitImage,
+            Image = CONFIG.OrbitImage or "",
             ImageColor3 = Color3.fromRGB(255, 255, 255),
             ImageTransparency = 0,
             ScaleType = Enum.ScaleType.Fit,
@@ -506,7 +590,6 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    -- Outline da janela principal
     local MainOutline = stroke(Main, THEME.Accent, 2)
 
     --==============================================
@@ -720,25 +803,42 @@ local function Build(userConfig)
         SELECTED_MODEL = model
         persistModel(model)
 
+        -- Baixa SOMENTE o modelo selecionado, sobrescrevendo os 3 arquivos fixos
+        -- (os arquivos dos outros modelos deixam de existir)
         local assets = loadModelAssets(model)
-        if assets.Icon then
+
+        if assets and assets.Icon then
             ToggleIcon.Image = assets.Icon
             CONFIG.IconImage = assets.Icon
         end
-        if assets.Background and BackgroundImageLabel then
+        if assets and assets.Background and BackgroundImageLabel then
             BackgroundImageLabel.Image = assets.Background
             CONFIG.BackgroundImage = assets.Background
         end
-        if assets.Orbit and OrbitImageLabel then
+        if assets and assets.Orbit and OrbitImageLabel then
             OrbitImageLabel.Image = assets.Orbit
             CONFIG.OrbitImage = assets.Orbit
         end
 
-        local missing = (not assets.Icon) or (not assets.Background) or (not assets.Orbit)
+        -- Retry se algum asset falhou (rede, cache, etc.)
+        local missing = (not assets) or (not assets.Icon) or (not assets.Background) or (not assets.Orbit)
         if missing then
             task.delay(1, function()
                 if currentModel == model then
-                    applyModel(model)
+                    -- Força re-download
+                    local retry = loadModelAssets(model, true)
+                    if retry and retry.Icon then
+                        ToggleIcon.Image = retry.Icon
+                        CONFIG.IconImage = retry.Icon
+                    end
+                    if retry and retry.Background and BackgroundImageLabel then
+                        BackgroundImageLabel.Image = retry.Background
+                        CONFIG.BackgroundImage = retry.Background
+                    end
+                    if retry and retry.Orbit and OrbitImageLabel then
+                        OrbitImageLabel.Image = retry.Orbit
+                        CONFIG.OrbitImage = retry.Orbit
+                    end
                 end
             end)
         end
