@@ -102,9 +102,45 @@ local function carregarIcone(url, fileName)
     return nil
 end
 
-DEFAULT_CONFIG.IconImage = carregarIcone(DEFAULT_CONFIG.IconImage, "ui_icon.png")
-DEFAULT_CONFIG.BackgroundImage = carregarIcone(DEFAULT_CONFIG.BackgroundImage, "ui_background.png")
-DEFAULT_CONFIG.OrbitImage = carregarIcone(DEFAULT_CONFIG.OrbitImage, "ui_orbit.png")
+-- Modelo visual selecionado: Isonash (padrão) ou Malfoid.
+local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
+local SELECTED_MODEL = "Isonash"
+
+if type(readfile) == "function" and type(isfile) == "function" then
+    local ok, savedModel = pcall(function()
+        if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
+    end)
+    if ok and (savedModel == "Isonash" or savedModel == "Malfoid") then
+        SELECTED_MODEL = savedModel
+    end
+end
+
+local MODEL_ASSETS = {
+    Isonash = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
+    },
+    Malfoid = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid3.png",
+    },
+}
+
+local function loadModelAssets(model)
+    local assets = MODEL_ASSETS[model] or MODEL_ASSETS.Isonash
+    return {
+        Icon = carregarIcone(assets.Icon, string.lower(model) .. "_icon.png"),
+        Background = carregarIcone(assets.Background, string.lower(model) .. "_background.png"),
+        Orbit = carregarIcone(assets.Orbit, string.lower(model) .. "_orbit.png"),
+    }
+end
+
+local initialAssets = loadModelAssets(SELECTED_MODEL)
+DEFAULT_CONFIG.IconImage = initialAssets.Icon
+DEFAULT_CONFIG.BackgroundImage = initialAssets.Background
+DEFAULT_CONFIG.OrbitImage = initialAssets.Orbit
 
 --==============================================
 -- UTILITÁRIOS
@@ -323,6 +359,7 @@ local function Build(userConfig)
     -- ORBE
     --==============================================
     local OrbitController = nil
+    local OrbitImageLabel = nil
     if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
         local radius = tonumber(CONFIG.OrbitRadius) or 60
         local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
@@ -356,6 +393,7 @@ local function Build(userConfig)
             ScaleType = Enum.ScaleType.Fit,
             ZIndex = 103,
         })
+        OrbitImageLabel = orbitIcon
 
         local function syncOrbit()
             orbitPivot.Position = ToggleButton.Position
@@ -518,6 +556,135 @@ local function Build(userConfig)
     local CloseBtn    = makeTopButton("✕", -46, 20)
     local SettingsBtn = makeTopButton("⚙", -90, 22)
     local SearchBtn   = makeTopButton("🔍", -134, 20)
+    local ModelBtn    = makeTopButton("🎨", -178, 18)
+    ModelBtn.ZIndex = 20
+
+    local ModelDropdown = new("Frame", {
+        Parent = Main,
+        Size = UDim2.fromOffset(142, 0),
+        Position = UDim2.new(1, -190, 0, 46),
+        BackgroundColor3 = THEME.Background,
+        BorderSizePixel = 0,
+        Visible = false,
+        ClipsDescendants = true,
+        ZIndex = 30,
+    })
+    corner(ModelDropdown, 8)
+    stroke(ModelDropdown, THEME.Stroke, 1)
+    padding(ModelDropdown, 6)
+    new("UIListLayout", {
+        Parent = ModelDropdown,
+        Padding = UDim.new(0, 4),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    })
+
+    local currentModel = SELECTED_MODEL
+    local modelItems = {}
+    local BackgroundImageLabel = nil
+
+    local function persistModel(model)
+        if type(writefile) == "function" then
+            ensureFolder()
+            pcall(writefile, MODEL_FILE, model)
+        end
+    end
+
+    local function applyModel(model)
+        if MODEL_ASSETS[model] == nil then return end
+        currentModel = model
+        SELECTED_MODEL = model
+        persistModel(model)
+
+        local assets = loadModelAssets(model)
+        if assets.Icon then
+            ToggleIcon.Image = assets.Icon
+            CONFIG.IconImage = assets.Icon
+        end
+        if assets.Background and BackgroundImageLabel then
+            BackgroundImageLabel.Image = assets.Background
+            CONFIG.BackgroundImage = assets.Background
+        end
+        if assets.Orbit and OrbitImageLabel then
+            OrbitImageLabel.Image = assets.Orbit
+            CONFIG.OrbitImage = assets.Orbit
+        end
+
+        local oldAccent = THEME.Accent
+        local oldBackground = THEME.Background
+        local oldSecondary = THEME.Secondary
+        local oldTertiary = THEME.Tertiary
+        local oldStroke = THEME.Stroke
+        if model == "Malfoid" then
+            THEME.Accent = Color3.fromRGB(35, 190, 85)
+            THEME.Background = Color3.fromRGB(12, 30, 18)
+            THEME.Secondary = Color3.fromRGB(20, 55, 31)
+            THEME.Tertiary = Color3.fromRGB(29, 78, 43)
+            THEME.Stroke = Color3.fromRGB(45, 130, 68)
+        else
+            THEME.Accent = Color3.fromRGB(220, 50, 50)
+            THEME.Background = Color3.fromRGB(25, 25, 30)
+            THEME.Secondary = Color3.fromRGB(35, 35, 42)
+            THEME.Tertiary = Color3.fromRGB(45, 45, 55)
+            THEME.Stroke = Color3.fromRGB(60, 60, 70)
+        end
+
+        local replacements = {
+            [oldAccent] = THEME.Accent,
+            [oldBackground] = THEME.Background,
+            [oldSecondary] = THEME.Secondary,
+            [oldTertiary] = THEME.Tertiary,
+            [oldStroke] = THEME.Stroke,
+        }
+        local function recolor(instance)
+            for _, property in ipairs({"BackgroundColor3", "TextColor3", "ImageColor3", "ScrollBarImageColor3", "Color"}) do
+                local ok, value = pcall(function() return instance[property] end)
+                if ok and replacements[value] then
+                    pcall(function() instance[property] = replacements[value] end)
+                end
+            end
+        end
+        recolor(Main)
+        for _, descendant in ipairs(Main:GetDescendants()) do recolor(descendant) end
+        for _, item in ipairs(modelItems) do
+            item.BackgroundColor3 = THEME.Secondary
+            item.TextColor3 = THEME.Text
+            item.BackgroundTransparency = item.Name == model and 0 or 1
+        end
+        ModelBtn.BackgroundColor3 = THEME.Tertiary
+    end
+
+    for _, modelName in ipairs({"Isonash", "Malfoid"}) do
+        local item = new("TextButton", {
+            Parent = ModelDropdown,
+            Name = modelName,
+            Size = UDim2.new(1, 0, 0, 34),
+            BackgroundColor3 = THEME.Secondary,
+            BackgroundTransparency = modelName == currentModel and 0 or 1,
+            BorderSizePixel = 0,
+            Font = CONFIG.Font,
+            Text = "  " .. modelName,
+            TextColor3 = THEME.Text,
+            TextSize = 16,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            AutoButtonColor = false,
+            ZIndex = 31,
+        })
+        corner(item, 6)
+        table.insert(modelItems, item)
+        item.MouseButton1Click:Connect(function()
+            applyModel(modelName)
+            ModelDropdown.Visible = false
+            tween(ModelDropdown, 0.15, {Size = UDim2.fromOffset(142, 0)})
+        end)
+    end
+
+    ModelBtn.MouseButton1Click:Connect(function()
+        local opening = not ModelDropdown.Visible
+        ModelDropdown.Visible = opening
+        tween(ModelDropdown, 0.18, {
+            Size = UDim2.fromOffset(142, opening and 82 or 0)
+        })
+    end)
 
     --==============================================
     -- PAINEL DE PESQUISA
@@ -593,7 +760,7 @@ local function Build(userConfig)
     })
 
     if CONFIG.BackgroundImage then
-        new("ImageLabel", {
+        BackgroundImageLabel = new("ImageLabel", {
             Parent = Container,
             Size = UDim2.fromOffset(750, 450),
             Position = UDim2.new(0.5, 0, 0, 0),
@@ -605,6 +772,10 @@ local function Build(userConfig)
             ZIndex = 10,
             Active = false,
         })
+    end
+
+    if currentModel == "Malfoid" then
+        applyModel("Malfoid")
     end
 
     --==============================================
