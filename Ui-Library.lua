@@ -22,7 +22,7 @@ end
 ensureFolder()
 
 --==============================================
--- DEFAULTS (o Config sobrescreve)
+-- DEFAULTS
 --==============================================
 local DEFAULT_CONFIG = {
     Title = "UI Library",
@@ -62,7 +62,7 @@ local DEFAULT_CONFIG = {
 }
 
 --==============================================
--- CONVERSÃO DE URL DO GITHUB -> RAW
+-- URL GITHUB -> RAW
 --==============================================
 local function toRawGithubUrl(url)
     if type(url) ~= "string" then return url end
@@ -81,7 +81,6 @@ local function toRawGithubUrl(url)
     return url
 end
 
--- Cache em memória para evitar re-HttpGet
 local ASSET_CACHE = {}
 
 local function carregarIcone(url, fileName)
@@ -102,7 +101,6 @@ local function carregarIcone(url, fileName)
         return getcustomasset(fullPath)
     end)
     if ok and resultado then return resultado end
-    -- Fallback: tenta asset já existente no disco
     if type(isfile) == "function" and type(getcustomasset) == "function" then
         local ok2, res2 = pcall(function()
             if isfile(fullPath) then return getcustomasset(fullPath) end
@@ -120,7 +118,7 @@ local function carregarIconeCached(url, fileName)
     return asset
 end
 
--- Modelo visual selecionado: Isonash (padrão) ou Malfoid.
+-- Modelo visual selecionado
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
 
@@ -160,7 +158,6 @@ DEFAULT_CONFIG.IconImage = initialAssets.Icon
 DEFAULT_CONFIG.BackgroundImage = initialAssets.Background
 DEFAULT_CONFIG.OrbitImage = initialAssets.Orbit
 
--- Pré-carrega o modelo oposto em background
 task.spawn(function()
     for modelName in pairs(MODEL_ASSETS) do
         if modelName ~= SELECTED_MODEL then
@@ -170,7 +167,7 @@ task.spawn(function()
 end)
 
 --==============================================
--- PALETAS DOS MODELOS (fonte única de verdade)
+-- PALETAS DOS MODELOS
 --==============================================
 local PALETTES = {
     Isonash = {
@@ -242,7 +239,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIGURAÇÃO
+-- PERSISTÊNCIA
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -509,12 +506,11 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    -- Outline vermelha/verde em volta da janela principal
+    -- Outline da janela principal (borda colorida)
     local MainOutline = stroke(Main, THEME.Accent, 2)
-    MainOutline.Name = "MainOutline"
 
     --==============================================
-    -- ESCALA PROPORCIONAL À TELA
+    -- ESCALA
     --==============================================
     local MainScale = new("UIScale", { Parent = Main, Scale = 1 })
 
@@ -580,7 +576,7 @@ local function Build(userConfig)
         TextXAlignment = Enum.TextXAlignment.Left,
     })
 
-    -- Botões da topbar com hover seguro
+    -- Botões da topbar (hover seguro)
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
             Parent = Topbar,
@@ -596,16 +592,11 @@ local function Build(userConfig)
             ZIndex = 15,
         })
         corner(btn, 8)
+
         local hovering = false
         local pressed = false
 
-        local function refreshBg()
-            if pressed or hovering then
-                btn.BackgroundColor3 = THEME.Accent
-            else
-                btn.BackgroundColor3 = THEME.Tertiary
-            end
-        end
+        btn:SetAttribute("Hovering", false)
 
         btn.MouseEnter:Connect(function()
             hovering = true
@@ -625,10 +616,10 @@ local function Build(userConfig)
         end)
         btn.MouseButton1Up:Connect(function()
             pressed = false
-            tween(btn, 0.08, { BackgroundColor3 = hovering and THEME.Accent or THEME.Tertiary })
+            tween(btn, 0.08, {
+                BackgroundColor3 = hovering and THEME.Accent or THEME.Tertiary
+            })
         end)
-        btn:SetAttribute("Hovering", false)
-        btn:SetAttribute("RefreshBg", refreshBg)
         return btn
     end
 
@@ -670,17 +661,23 @@ local function Build(userConfig)
         end
     end
 
-    -- Paleta atual do modelo (para saber qual cor substituir)
+    -- Paleta atual (usada para saber qual cor substituir)
     local currentPalette = PALETTES[SELECTED_MODEL] or PALETTES.Isonash
 
+    -- Aplica recolor trocando cores antigas -> novas.
+    -- Importante: NÃO usa THEME como referência de "antigo", usa PALETTES.
     local function applyModel(model)
         if MODEL_ASSETS[model] == nil then return end
+
         local previousModel = currentModel
+        local oldPalette = PALETTES[previousModel] or currentPalette
+        local newPalette = PALETTES[model]
+
         currentModel = model
         SELECTED_MODEL = model
         persistModel(model)
 
-        -- 1) Assets (com cache; se falhar, agenda retry)
+        -- 1) Assets
         local assets = loadModelAssets(model)
         if assets.Icon then
             ToggleIcon.Image = assets.Icon
@@ -704,11 +701,7 @@ local function Build(userConfig)
             end)
         end
 
-        -- 2) Paleta antiga e nova
-        local oldPalette = PALETTES[previousModel] or currentPalette
-        local newPalette = PALETTES[model]
-
-        -- 3) Mapa de substituição: cor antiga -> cor nova
+        -- 2) Mapa old -> new
         local replacements = {}
         for key, oldColor in pairs(oldPalette) do
             local newColor = newPalette[key]
@@ -717,7 +710,7 @@ local function Build(userConfig)
             end
         end
 
-        -- 4) Atualiza THEME
+        -- 3) Atualiza THEME
         THEME.Accent     = newPalette.Accent
         THEME.Background = newPalette.Background
         THEME.Secondary  = newPalette.Secondary
@@ -725,7 +718,8 @@ local function Build(userConfig)
         THEME.Stroke     = newPalette.Stroke
         currentPalette = newPalette
 
-        -- 5) Recolor em Main + descendentes
+        -- 4) Recolor em Main + descendentes
+        --    (exceto o próprio MainOutline, que tratamos separadamente)
         local function recolor(instance)
             for _, property in ipairs({
                 "BackgroundColor3", "TextColor3", "ImageColor3",
@@ -741,22 +735,25 @@ local function Build(userConfig)
             end
         end
 
-        recolor(Main)
         for _, descendant in ipairs(Main:GetDescendants()) do
-            recolor(descendant)
+            if descendant ~= MainOutline then
+                recolor(descendant)
+            end
         end
+        recolor(Main)
 
-        -- 6) Outline da janela principal
+        -- 5) Outline da janela principal
         if MainOutline then
-            MainOutline.Color = THEME.Accent
+            MainOutline.Color = newPalette.Accent
+            MainOutline.Thickness = 2
         end
 
-        -- 7) Stroke do dropdown de modelos
+        -- 6) Stroke do dropdown de modelos
         if ModelDropdownStroke then
-            ModelDropdownStroke.Color = THEME.Stroke
+            ModelDropdownStroke.Color = newPalette.Stroke
         end
 
-        -- 8) RESET dos botões da topbar
+        -- 7) RESET dos botões da topbar (corrige hover preso)
         for _, btn in ipairs(TopButtons) do
             if btn and btn.Parent then
                 local hovering = btn:GetAttribute("Hovering") == true
@@ -764,14 +761,14 @@ local function Build(userConfig)
             end
         end
 
-        -- 9) Dropdown de modelos
+        -- 8) Dropdown de modelos
         for _, item in ipairs(modelItems) do
             item.BackgroundColor3 = THEME.Secondary
             item.TextColor3 = THEME.Text
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
         end
 
-        -- 10) ModelBtn sempre em repouso (não em hover)
+        -- 9) ModelBtn em repouso
         ModelBtn.BackgroundColor3 = THEME.Tertiary
     end
 
@@ -896,7 +893,7 @@ local function Build(userConfig)
         })
     end
 
-    -- Aplica modelo salvo
+    -- Aplica modelo salvo (deferido)
     task.defer(function()
         if currentModel ~= "Isonash" then
             applyModel(currentModel)
@@ -924,7 +921,7 @@ local function Build(userConfig)
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
     --==============================================
-    -- DRAG DO BOTÃO E DA JANELA
+    -- DRAG
     --==============================================
     do
         local pressPos, dragging = nil, false
