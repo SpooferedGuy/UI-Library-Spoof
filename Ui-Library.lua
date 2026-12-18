@@ -82,16 +82,8 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- ARQUIVOS FIXOS (3 só, sempre os mesmos)
+-- UTILITÁRIOS DE ARQUIVO
 --==============================================
-local ASSET_FILES = {
-    Icon       = LIBRARY_FOLDER .. "/model_icon.png",
-    Background = LIBRARY_FOLDER .. "/model_background.png",
-    Orbit      = LIBRARY_FOLDER .. "/model_orbit.png",
-}
--- Arquivo que guarda qual modelo está atualmente em disco
-local ASSET_MODEL_FILE = LIBRARY_FOLDER .. "/model_asset_name.txt"
-
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
         local ok, exists = pcall(isfile, path)
@@ -107,41 +99,122 @@ local function fileExists(path)
     return ok and exists
 end
 
--- Retorna a URL do modelo + nome do arquivo fixo
--- NÃO faz download. Só verifica se o arquivo já está no disco e
--- retorna o asset correspondente.
-local function getAssetFromDisk(kind)
-    local path = ASSET_FILES[kind]
-    if not path then return nil end
-    if not fileExists(path) then return nil end
-    if type(getcustomasset) ~= "function" then return nil end
-    local ok, asset = pcall(getcustomasset, path)
-    if ok then return asset end
-    return nil
+--==============================================
+-- CACHE-BUSTING DE ASSETS
+--==============================================
+-- O Roblox cacheia getcustomasset pelo CAMINHO do arquivo.
+-- Solução: usar um sufixo único a cada download e deletar os antigos.
+-- Assim sempre há só 3 PNGs no disco, mas cada download tem caminho novo.
+local ASSET_STATE_FILE = LIBRARY_FOLDER .. "/model_asset_state.txt"
+-- Guarda: "<modelo>|<nonce>" — ex: "Chun-Li|1734567890"
+local currentNonce = nil
+local currentDiskModel = nil
+
+local function makeNonce()
+    return tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
 end
 
--- Baixa a imagem e sobrescreve o arquivo fixo (icon / background / orbit)
-local function downloadAsset(url, kind)
-    local path = ASSET_FILES[kind]
-    if not path then return nil end
-    if type(url) ~= "string" or url == "" then return nil end
-    local rawUrl = toRawGithubUrl(url)
-    local ok, asset = pcall(function()
-        local dados = game:HttpGet(rawUrl)
-        if type(dados) ~= "string" or #dados == 0 then
-            error("Download vazio: " .. tostring(rawUrl))
-        end
-        if dados:sub(1, 1) == "<" then
-            error("Resposta não é uma imagem (HTML): " .. tostring(rawUrl))
-        end
-        ensureFolder()
-        -- Sobrescreve o arquivo fixo (limpa antes pra evitar cache do Roblox)
-        removeFile(path)
-        writefile(path, dados)
-        return getcustomasset(path)
+local function assetPath(kind, nonce)
+    local fileName = string.lower(kind) .. "_" .. nonce .. ".png"
+    return LIBRARY_FOLDER .. "/" .. fileName
+end
+
+local function readAssetState()
+    if type(readfile) ~= "function" or type(isfile) ~= "function" then
+        return nil, nil
+    end
+    local ok, content = pcall(function()
+        if isfile(ASSET_STATE_FILE) then return readfile(ASSET_STATE_FILE) end
     end)
-    if ok and asset then return asset end
-    return nil
+    if not ok or type(content) ~= "string" or content == "" then
+        return nil, nil
+    end
+    local model, nonce = content:match("^([^|]+)|(.+)$")
+    return model, nonce
+end
+
+local function writeAssetState(model, nonce)
+    if type(writefile) ~= "function" then return end
+    ensureFolder()
+    pcall(writefile, ASSET_STATE_FILE, tostring(model) .. "|" .. tostring(nonce))
+end
+
+-- Deleta os 3 arquivos PNG de um nonce (usado para limpar o estado antigo)
+local function deleteAssetsForNonce(nonce)
+    if not nonce or nonce == "" then return end
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        removeFile(assetPath(kind, nonce))
+    end
+end
+
+-- Verifica se os 3 assets do modelo+nonce existem no disco
+local function hasAssetsOnDisk(model, nonce)
+    if not model or not nonce then return false end
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        if not fileExists(assetPath(kind, nonce)) then
+            return false
+        end
+    end
+    return true
+end
+
+-- Lê os assets do disco (sem baixar) para um dado nonce
+local function readAssetsFromDisk(nonce)
+    if not nonce then return nil end
+    if type(getcustomasset) ~= "function" then return nil end
+    local out = {}
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        local path = assetPath(kind, nonce)
+        if not fileExists(path) then return nil end
+        local ok, asset = pcall(getcustomasset, path)
+        if not ok or not asset then return nil end
+        out[kind] = asset
+    end
+    return out
+end
+
+-- Baixa os 3 assets do modelo com um NOVO nonce
+-- Retorna { Icon, Background, Orbit, nonce }
+local function downloadAssetsForModel(model)
+    local assets = MODEL_ASSETS[model]
+    if not assets then return nil end
+
+    local nonce = makeNonce()
+    local result = { nonce = nonce }
+    local allOk = true
+
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        local url = assets[kind]
+        local path = assetPath(kind, nonce)
+
+        local ok, asset = pcall(function()
+            local dados = game:HttpGet(toRawGithubUrl(url))
+            if type(dados) ~= "string" or #dados == 0 then
+                error("Download vazio")
+            end
+            if dados:sub(1, 1) == "<" then
+                error("Não é imagem (HTML)")
+            end
+            ensureFolder()
+            writefile(path, dados)
+            return getcustomasset(path)
+        end)
+
+        if ok and asset then
+            result[kind] = asset
+        else
+            allOk = false
+        end
+    end
+
+    if not allOk then
+        -- limpa o que baixou parcialmente
+        deleteAssetsForNonce(nonce)
+        return nil
+    end
+
+    writeAssetState(model, nonce)
+    return result
 end
 
 --==============================================
@@ -181,89 +254,41 @@ local MODEL_ASSETS = {
 -- COR DE DESTAQUE POR MODELO
 --==============================================
 local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),      -- vermelho
-    Malfoid = Color3.fromRGB(35, 190, 85),      -- verde
-    ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
+    Isonash = Color3.fromRGB(220, 50, 50),
+    Malfoid = Color3.fromRGB(35, 190, 85),
+    ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
 }
 
 local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li" }
 
 --==============================================
--- GESTÃO DOS ASSETS EM DISCO
+-- CARGA INICIAL DOS ASSETS
 --==============================================
--- Guarda qual modelo foi baixado (para saber se precisa re-baixar)
-local cachedModelName = nil
+-- Tenta usar os assets já em disco (do último nonce salvo).
+-- Só baixa se estiver faltando ou se o modelo for diferente.
+local function loadInitialAssets()
+    local savedModel, savedNonce = readAssetState()
+    currentDiskModel = savedModel
+    currentNonce = savedNonce
 
-local function readCachedModelName()
-    if cachedModelName then return cachedModelName end
-    if type(readfile) == "function" and type(isfile) == "function" then
-        local ok, content = pcall(function()
-            if isfile(ASSET_MODEL_FILE) then return readfile(ASSET_MODEL_FILE) end
-        end)
-        if ok and type(content) == "string" and content ~= "" then
-            cachedModelName = content
-            return cachedModelName
+    if savedModel == SELECTED_MODEL and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
+        local fromDisk = readAssetsFromDisk(savedNonce)
+        if fromDisk then
+            return fromDisk
         end
+    end
+
+    -- Precisa baixar
+    local downloaded = downloadAssetsForModel(SELECTED_MODEL)
+    if downloaded then
+        currentNonce = downloaded.nonce
+        currentDiskModel = SELECTED_MODEL
+        return downloaded
     end
     return nil
 end
 
-local function writeCachedModelName(name)
-    cachedModelName = name
-    if type(writefile) == "function" then
-        ensureFolder()
-        pcall(writefile, ASSET_MODEL_FILE, name)
-    end
-end
-
--- Verifica se os 3 arquivos existem E pertencem ao modelo pedido
-local function hasModelAssetsOnDisk(model)
-    if readCachedModelName() ~= model then return false end
-    for _, path in pairs(ASSET_FILES) do
-        if not fileExists(path) then return false end
-    end
-    return true
-end
-
--- Baixa os 3 arquivos do modelo (sobrescrevendo os fixos)
-local function downloadModelAssets(model)
-    local assets = MODEL_ASSETS[model]
-    if not assets then return nil end
-
-    local icon = downloadAsset(assets.Icon, "Icon")
-    local background = downloadAsset(assets.Background, "Background")
-    local orbit = downloadAsset(assets.Orbit, "Orbit")
-
-    if icon and background and orbit then
-        writeCachedModelName(model)
-    end
-
-    return {
-        Icon = icon,
-        Background = background,
-        Orbit = orbit,
-    }
-end
-
--- Carrega assets do modelo: se já estão no disco e são do modelo certo, usa sem baixar
-local function loadModelAssets(model, forceDownload)
-    if MODEL_ASSETS[model] == nil then model = "Isonash" end
-
-    if not forceDownload and hasModelAssetsOnDisk(model) then
-        return {
-            Icon = getAssetFromDisk("Icon"),
-            Background = getAssetFromDisk("Background"),
-            Orbit = getAssetFromDisk("Orbit"),
-        }
-    end
-
-    -- Precisa baixar: sobrescreve os 3 arquivos fixos
-    -- (os arquivos dos modelos antigos são automaticamente substituídos)
-    return downloadModelAssets(model)
-end
-
--- Carrega os assets iniciais do modelo salvo
-local initialAssets = loadModelAssets(SELECTED_MODEL)
+local initialAssets = loadInitialAssets()
 DEFAULT_CONFIG.IconImage = initialAssets and initialAssets.Icon or nil
 DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or nil
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
@@ -637,7 +662,7 @@ local function Build(userConfig)
     corner(Main, 14)
 
     --==============================================
-    -- REGISTRO DE ACCENT (única cor que muda!)
+    -- REGISTRO DE ACCENT
     --==============================================
     local AccentRegistry = {}
 
@@ -796,6 +821,22 @@ local function Build(userConfig)
     --==============================================
     -- APLICA MODELO
     --==============================================
+    local function applyAssetsToUI(assets)
+        if not assets then return end
+        if assets.Icon then
+            ToggleIcon.Image = assets.Icon
+            CONFIG.IconImage = assets.Icon
+        end
+        if assets.Background and BackgroundImageLabel then
+            BackgroundImageLabel.Image = assets.Background
+            CONFIG.BackgroundImage = assets.Background
+        end
+        if assets.Orbit and OrbitImageLabel then
+            OrbitImageLabel.Image = assets.Orbit
+            CONFIG.OrbitImage = assets.Orbit
+        end
+    end
+
     local function applyModel(model)
         if MODEL_ASSETS[model] == nil then return end
 
@@ -803,41 +844,52 @@ local function Build(userConfig)
         SELECTED_MODEL = model
         persistModel(model)
 
-        -- Baixa SOMENTE o modelo selecionado, sobrescrevendo os 3 arquivos fixos
-        -- (os arquivos dos outros modelos deixam de existir)
-        local assets = loadModelAssets(model)
+        -- Tenta usar assets já em disco (se o modelo for o mesmo do disco)
+        local savedModel, savedNonce = readAssetState()
+        local assets = nil
 
-        if assets and assets.Icon then
-            ToggleIcon.Image = assets.Icon
-            CONFIG.IconImage = assets.Icon
-        end
-        if assets and assets.Background and BackgroundImageLabel then
-            BackgroundImageLabel.Image = assets.Background
-            CONFIG.BackgroundImage = assets.Background
-        end
-        if assets and assets.Orbit and OrbitImageLabel then
-            OrbitImageLabel.Image = assets.Orbit
-            CONFIG.OrbitImage = assets.Orbit
+        if savedModel == model and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
+            assets = readAssetsFromDisk(savedNonce)
+            if assets then
+                currentNonce = savedNonce
+                currentDiskModel = savedModel
+            end
         end
 
-        -- Retry se algum asset falhou (rede, cache, etc.)
-        local missing = (not assets) or (not assets.Icon) or (not assets.Background) or (not assets.Orbit)
-        if missing then
-            task.delay(1, function()
+        if not assets then
+            -- Precisa baixar. Baixa com NOVO nonce (caminho novo → cache-bust).
+            local downloaded = downloadAssetsForModel(model)
+            if downloaded then
+                -- Deleta os arquivos antigos (do nonce anterior)
+                local oldNonce = currentNonce
+                if oldNonce and oldNonce ~= downloaded.nonce then
+                    task.spawn(function()
+                        deleteAssetsForNonce(oldNonce)
+                    end)
+                end
+                currentNonce = downloaded.nonce
+                currentDiskModel = model
+                assets = downloaded
+            end
+        end
+
+        applyAssetsToUI(assets)
+
+        -- Retry se falhou
+        if not assets then
+            task.delay(1.5, function()
                 if currentModel == model then
-                    -- Força re-download
-                    local retry = loadModelAssets(model, true)
-                    if retry and retry.Icon then
-                        ToggleIcon.Image = retry.Icon
-                        CONFIG.IconImage = retry.Icon
-                    end
-                    if retry and retry.Background and BackgroundImageLabel then
-                        BackgroundImageLabel.Image = retry.Background
-                        CONFIG.BackgroundImage = retry.Background
-                    end
-                    if retry and retry.Orbit and OrbitImageLabel then
-                        OrbitImageLabel.Image = retry.Orbit
-                        CONFIG.OrbitImage = retry.Orbit
+                    local retry = downloadAssetsForModel(model)
+                    if retry then
+                        local oldNonce = currentNonce
+                        if oldNonce and oldNonce ~= retry.nonce then
+                            task.spawn(function()
+                                deleteAssetsForNonce(oldNonce)
+                            end)
+                        end
+                        currentNonce = retry.nonce
+                        currentDiskModel = model
+                        applyAssetsToUI(retry)
                     end
                 end
             end)
