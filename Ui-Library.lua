@@ -62,6 +62,47 @@ local DEFAULT_CONFIG = {
 }
 
 --==============================================
+-- MODELOS (declarado PRIMEIRO!)
+--==============================================
+local MODEL_ASSETS = {
+    Isonash = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
+    },
+    Malfoid = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid3.png",
+    },
+    ["Chun-Li"] = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li3.png",
+    },
+}
+
+local MODEL_ACCENT = {
+    Isonash = Color3.fromRGB(220, 50, 50),
+    Malfoid = Color3.fromRGB(35, 190, 85),
+    ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
+}
+
+local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li" }
+
+local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
+local SELECTED_MODEL = "Isonash"
+
+if type(readfile) == "function" and type(isfile) == "function" then
+    local ok, savedModel = pcall(function()
+        if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
+    end)
+    if ok and (savedModel == "Isonash" or savedModel == "Malfoid" or savedModel == "Chun-Li") then
+        SELECTED_MODEL = savedModel
+    end
+end
+
+--==============================================
 -- URL GITHUB -> RAW
 --==============================================
 local function toRawGithubUrl(url)
@@ -102,11 +143,7 @@ end
 --==============================================
 -- CACHE-BUSTING DE ASSETS
 --==============================================
--- O Roblox cacheia getcustomasset pelo CAMINHO do arquivo.
--- Solução: usar um sufixo único a cada download e deletar os antigos.
--- Assim sempre há só 3 PNGs no disco, mas cada download tem caminho novo.
 local ASSET_STATE_FILE = LIBRARY_FOLDER .. "/model_asset_state.txt"
--- Guarda: "<modelo>|<nonce>" — ex: "Chun-Li|1734567890"
 local currentNonce = nil
 local currentDiskModel = nil
 
@@ -139,7 +176,6 @@ local function writeAssetState(model, nonce)
     pcall(writefile, ASSET_STATE_FILE, tostring(model) .. "|" .. tostring(nonce))
 end
 
--- Deleta os 3 arquivos PNG de um nonce (usado para limpar o estado antigo)
 local function deleteAssetsForNonce(nonce)
     if not nonce or nonce == "" then return end
     for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
@@ -147,7 +183,6 @@ local function deleteAssetsForNonce(nonce)
     end
 end
 
--- Verifica se os 3 assets do modelo+nonce existem no disco
 local function hasAssetsOnDisk(model, nonce)
     if not model or not nonce then return false end
     for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
@@ -158,7 +193,6 @@ local function hasAssetsOnDisk(model, nonce)
     return true
 end
 
--- Lê os assets do disco (sem baixar) para um dado nonce
 local function readAssetsFromDisk(nonce)
     if not nonce then return nil end
     if type(getcustomasset) ~= "function" then return nil end
@@ -173,8 +207,6 @@ local function readAssetsFromDisk(nonce)
     return out
 end
 
--- Baixa os 3 assets do modelo com um NOVO nonce
--- Retorna { Icon, Background, Orbit, nonce }
 local function downloadAssetsForModel(model)
     local assets = MODEL_ASSETS[model]
     if not assets then return nil end
@@ -208,7 +240,6 @@ local function downloadAssetsForModel(model)
     end
 
     if not allOk then
-        -- limpa o que baixou parcialmente
         deleteAssetsForNonce(nonce)
         return nil
     end
@@ -218,54 +249,8 @@ local function downloadAssetsForModel(model)
 end
 
 --==============================================
--- MODELOS
---==============================================
-local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
-local SELECTED_MODEL = "Isonash"
-
-if type(readfile) == "function" and type(isfile) == "function" then
-    local ok, savedModel = pcall(function()
-        if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
-    end)
-    if ok and (savedModel == "Isonash" or savedModel == "Malfoid" or savedModel == "Chun-Li") then
-        SELECTED_MODEL = savedModel
-    end
-end
-
-local MODEL_ASSETS = {
-    Isonash = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
-    },
-    Malfoid = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid3.png",
-    },
-    ["Chun-Li"] = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li3.png",
-    },
-}
-
---==============================================
--- COR DE DESTAQUE POR MODELO
---==============================================
-local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),
-    Malfoid = Color3.fromRGB(35, 190, 85),
-    ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
-}
-
-local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li" }
-
---==============================================
 -- CARGA INICIAL DOS ASSETS
 --==============================================
--- Tenta usar os assets já em disco (do último nonce salvo).
--- Só baixa se estiver faltando ou se o modelo for diferente.
 local function loadInitialAssets()
     local savedModel, savedNonce = readAssetState()
     currentDiskModel = savedModel
@@ -278,7 +263,6 @@ local function loadInitialAssets()
         end
     end
 
-    -- Precisa baixar
     local downloaded = downloadAssetsForModel(SELECTED_MODEL)
     if downloaded then
         currentNonce = downloaded.nonce
@@ -819,7 +803,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- APLICA MODELO
+    -- APLICA ASSETS NA UI
     --==============================================
     local function applyAssetsToUI(assets)
         if not assets then return end
@@ -844,7 +828,6 @@ local function Build(userConfig)
         SELECTED_MODEL = model
         persistModel(model)
 
-        -- Tenta usar assets já em disco (se o modelo for o mesmo do disco)
         local savedModel, savedNonce = readAssetState()
         local assets = nil
 
@@ -857,10 +840,8 @@ local function Build(userConfig)
         end
 
         if not assets then
-            -- Precisa baixar. Baixa com NOVO nonce (caminho novo → cache-bust).
             local downloaded = downloadAssetsForModel(model)
             if downloaded then
-                -- Deleta os arquivos antigos (do nonce anterior)
                 local oldNonce = currentNonce
                 if oldNonce and oldNonce ~= downloaded.nonce then
                     task.spawn(function()
@@ -875,7 +856,6 @@ local function Build(userConfig)
 
         applyAssetsToUI(assets)
 
-        -- Retry se falhou
         if not assets then
             task.delay(1.5, function()
                 if currentModel == model then
