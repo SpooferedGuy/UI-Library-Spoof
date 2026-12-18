@@ -81,6 +81,9 @@ local function toRawGithubUrl(url)
     return url
 end
 
+-- Cache em memória para evitar re-HttpGet (causa do "só funciona ao reentrar")
+local ASSET_CACHE = {}
+
 local function carregarIcone(url, fileName)
     if type(url) ~= "string" or url == "" then return nil end
     fileName = fileName or "ui_icon.png"
@@ -99,7 +102,22 @@ local function carregarIcone(url, fileName)
         return getcustomasset(fullPath)
     end)
     if ok and resultado then return resultado end
+    -- Fallback: tenta asset já existente no disco
+    if type(isfile) == "function" and type(getcustomasset) == "function" then
+        local ok2, res2 = pcall(function()
+            if isfile(fullPath) then return getcustomasset(fullPath) end
+        end)
+        if ok2 and res2 then return res2 end
+    end
     return nil
+end
+
+local function carregarIconeCached(url, fileName)
+    local key = tostring(url)
+    if ASSET_CACHE[key] then return ASSET_CACHE[key] end
+    local asset = carregarIcone(url, fileName)
+    if asset then ASSET_CACHE[key] = asset end
+    return asset
 end
 
 -- Modelo visual selecionado: Isonash (padrão) ou Malfoid.
@@ -131,9 +149,9 @@ local MODEL_ASSETS = {
 local function loadModelAssets(model)
     local assets = MODEL_ASSETS[model] or MODEL_ASSETS.Isonash
     return {
-        Icon = carregarIcone(assets.Icon, string.lower(model) .. "_icon.png"),
-        Background = carregarIcone(assets.Background, string.lower(model) .. "_background.png"),
-        Orbit = carregarIcone(assets.Orbit, string.lower(model) .. "_orbit.png"),
+        Icon = carregarIconeCached(assets.Icon, string.lower(model) .. "_icon.png"),
+        Background = carregarIconeCached(assets.Background, string.lower(model) .. "_background.png"),
+        Orbit = carregarIconeCached(assets.Orbit, string.lower(model) .. "_orbit.png"),
     }
 end
 
@@ -141,6 +159,15 @@ local initialAssets = loadModelAssets(SELECTED_MODEL)
 DEFAULT_CONFIG.IconImage = initialAssets.Icon
 DEFAULT_CONFIG.BackgroundImage = initialAssets.Background
 DEFAULT_CONFIG.OrbitImage = initialAssets.Orbit
+
+-- Pré-carrega o modelo oposto em background para evitar delay ao trocar
+task.spawn(function()
+    for modelName in pairs(MODEL_ASSETS) do
+        if modelName ~= SELECTED_MODEL then
+            loadModelAssets(modelName)
+        end
+    end
+end)
 
 --==============================================
 -- UTILITÁRIOS
@@ -405,7 +432,6 @@ local function Build(userConfig)
         local connection
         local lastAppliedAngle = -1
 
-        -- Calcula em coordenadas LOCAIS (pré-escala).
         local function updateIconPosition()
             local pivotW = orbitPivot.Size.X.Offset
             local pivotH = orbitPivot.Size.Y.Offset
@@ -530,6 +556,7 @@ local function Build(userConfig)
         TextXAlignment = Enum.TextXAlignment.Left,
     })
 
+    -- Botões da topbar com hover seguro (usa THEME dinâmico + reset em down/up)
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
             Parent = Topbar,
@@ -542,14 +569,28 @@ local function Build(userConfig)
             TextColor3 = THEME.Text,
             TextSize = size or 20,
             AutoButtonColor = false,
+            ZIndex = 15,
         })
         corner(btn, 8)
+        local hovering = false
         btn.MouseEnter:Connect(function()
+            hovering = true
             tween(btn, 0.15, { BackgroundColor3 = THEME.Accent })
         end)
         btn.MouseLeave:Connect(function()
+            hovering = false
             tween(btn, 0.15, { BackgroundColor3 = THEME.Tertiary })
         end)
+        btn.MouseButton1Down:Connect(function()
+            tween(btn, 0.08, { BackgroundColor3 = THEME.Accent })
+        end)
+        btn.MouseButton1Up:Connect(function()
+            tween(btn, 0.08, { BackgroundColor3 = hovering and THEME.Accent or THEME.Tertiary })
+        end)
+        -- Expõe flag para o recolor saber se está em hover
+        btn:SetAttribute("Hovering", false)
+        btn.MouseEnter:Connect(function() btn:SetAttribute("Hovering", true) end)
+        btn.MouseLeave:Connect(function() btn:SetAttribute("Hovering", false) end)
         return btn
     end
 
@@ -558,6 +599,8 @@ local function Build(userConfig)
     local SearchBtn   = makeTopButton("🔍", -134, 20)
     local ModelBtn    = makeTopButton("🎨", -178, 18)
     ModelBtn.ZIndex = 20
+
+    local TopButtons = { CloseBtn, SettingsBtn, SearchBtn, ModelBtn }
 
     local ModelDropdown = new("Frame", {
         Parent = Main,
@@ -589,12 +632,31 @@ local function Build(userConfig)
         end
     end
 
+    -- Paletas fixas para recolor confiável
+    local PALETTES = {
+        Isonash = {
+            Accent     = Color3.fromRGB(220, 50, 50),
+            Background = Color3.fromRGB(25, 25, 30),
+            Secondary  = Color3.fromRGB(35, 35, 42),
+            Tertiary   = Color3.fromRGB(45, 45, 55),
+            Stroke     = Color3.fromRGB(60, 60, 70),
+        },
+        Malfoid = {
+            Accent     = Color3.fromRGB(35, 190, 85),
+            Background = Color3.fromRGB(12, 30, 18),
+            Secondary  = Color3.fromRGB(20, 55, 31),
+            Tertiary   = Color3.fromRGB(29, 78, 43),
+            Stroke     = Color3.fromRGB(45, 130, 68),
+        },
+    }
+
     local function applyModel(model)
         if MODEL_ASSETS[model] == nil then return end
         currentModel = model
         SELECTED_MODEL = model
         persistModel(model)
 
+        -- 1) Assets (com cache; se falhar, agenda retry)
         local assets = loadModelAssets(model)
         if assets.Icon then
             ToggleIcon.Image = assets.Icon
@@ -609,46 +671,66 @@ local function Build(userConfig)
             CONFIG.OrbitImage = assets.Orbit
         end
 
-        local oldAccent = THEME.Accent
-        local oldBackground = THEME.Background
-        local oldSecondary = THEME.Secondary
-        local oldTertiary = THEME.Tertiary
-        local oldStroke = THEME.Stroke
-        if model == "Malfoid" then
-            THEME.Accent = Color3.fromRGB(35, 190, 85)
-            THEME.Background = Color3.fromRGB(12, 30, 18)
-            THEME.Secondary = Color3.fromRGB(20, 55, 31)
-            THEME.Tertiary = Color3.fromRGB(29, 78, 43)
-            THEME.Stroke = Color3.fromRGB(45, 130, 68)
-        else
-            THEME.Accent = Color3.fromRGB(220, 50, 50)
-            THEME.Background = Color3.fromRGB(25, 25, 30)
-            THEME.Secondary = Color3.fromRGB(35, 35, 42)
-            THEME.Tertiary = Color3.fromRGB(45, 45, 55)
-            THEME.Stroke = Color3.fromRGB(60, 60, 70)
+        local missing = (not assets.Icon) or (not assets.Background) or (not assets.Orbit)
+        if missing then
+            task.delay(1, function()
+                if currentModel == model then
+                    applyModel(model)
+                end
+            end)
         end
 
-        local replacements = {
-            [oldAccent] = THEME.Accent,
-            [oldBackground] = THEME.Background,
-            [oldSecondary] = THEME.Secondary,
-            [oldTertiary] = THEME.Tertiary,
-            [oldStroke] = THEME.Stroke,
-        }
+        -- 2) Paleta
+        local newPalette = PALETTES[model]
+        local oldPalette = PALETTES[(model == "Malfoid") and "Isonash" or "Malfoid"]
+
+        THEME.Accent     = newPalette.Accent
+        THEME.Background = newPalette.Background
+        THEME.Secondary  = newPalette.Secondary
+        THEME.Tertiary   = newPalette.Tertiary
+        THEME.Stroke     = newPalette.Stroke
+
+        -- 3) Map de recolor baseado na paleta ANTIGA (não na THEME mutada)
+        local replacements = {}
+        for key, oldColor in pairs(oldPalette) do
+            if key ~= "Text" and key ~= "SubText" then
+                replacements[oldColor] = newPalette[key]
+            end
+        end
+
         local function recolor(instance)
-            for _, property in ipairs({"BackgroundColor3", "TextColor3", "ImageColor3", "ScrollBarImageColor3", "Color"}) do
+            for _, property in ipairs({
+                "BackgroundColor3", "TextColor3", "ImageColor3",
+                "ScrollBarImageColor3", "Color"
+            }) do
                 local ok, value = pcall(function() return instance[property] end)
-                if ok and replacements[value] then
-                    pcall(function() instance[property] = replacements[value] end)
+                if ok and typeof(value) == "Color3" then
+                    local target = replacements[value]
+                    if target then
+                        pcall(function() instance[property] = target end)
+                    end
                 end
             end
         end
+
         recolor(Main)
-        for _, descendant in ipairs(Main:GetDescendants()) do recolor(descendant) end
+        for _, descendant in ipairs(Main:GetDescendants()) do
+            recolor(descendant)
+        end
+
+        -- 4) RESET forçado dos botões da topbar (corrige hover preso)
+        for _, btn in ipairs(TopButtons) do
+            if btn and btn.Parent then
+                local hovering = btn:GetAttribute("Hovering") == true
+                btn.BackgroundColor3 = hovering and THEME.Accent or THEME.Tertiary
+            end
+        end
+
+        -- 5) Atualiza dropdown de modelos
         for _, item in ipairs(modelItems) do
             item.BackgroundColor3 = THEME.Secondary
             item.TextColor3 = THEME.Text
-            item.BackgroundTransparency = item.Name == model and 0 or 1
+            item.BackgroundTransparency = (item.Name == model) and 0 or 1
         end
         ModelBtn.BackgroundColor3 = THEME.Tertiary
     end
@@ -774,9 +856,12 @@ local function Build(userConfig)
         })
     end
 
-    if currentModel == "Malfoid" then
-        applyModel("Malfoid")
-    end
+    -- Aplica modelo salvo (deferido para o layout estabilizar)
+    task.defer(function()
+        if currentModel ~= "Isonash" then
+            applyModel(currentModel)
+        end
+    end)
 
     --==============================================
     -- TOGGLE VISIBILIDADE
