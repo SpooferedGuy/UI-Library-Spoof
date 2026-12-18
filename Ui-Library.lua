@@ -80,15 +80,21 @@ local MODEL_ASSETS = {
         Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li2.png",
         Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li3.png",
     },
+    Astolfo = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo3.png",
+    },
 }
 
 local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),
-    Malfoid = Color3.fromRGB(35, 190, 85),
-    ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
+    Isonash = Color3.fromRGB(220, 50, 50),      -- vermelho
+    Malfoid = Color3.fromRGB(35, 190, 85),      -- verde
+    ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
+    Astolfo = Color3.fromRGB(255, 105, 180),    -- rosa
 }
 
-local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li" }
+local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo" }
 
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
@@ -97,7 +103,7 @@ if type(readfile) == "function" and type(isfile) == "function" then
     local ok, savedModel = pcall(function()
         if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
     end)
-    if ok and (savedModel == "Isonash" or savedModel == "Malfoid" or savedModel == "Chun-Li") then
+    if ok and savedModel and MODEL_ASSETS[savedModel] ~= nil then
         SELECTED_MODEL = savedModel
     end
 end
