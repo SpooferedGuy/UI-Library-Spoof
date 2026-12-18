@@ -27,9 +27,9 @@ ensureFolder()
 local DEFAULT_CONFIG = {
     Title = "UI Library",
     ScriptName = "CustomUILibrary",
-    IconImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image.png",
-    BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image2.png",
-    OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/image3.png",
+    IconImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
+    BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
+    OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
     OrbitEnabled = true,
     OrbitRadius = 60,
     OrbitOffsetX = -11,
