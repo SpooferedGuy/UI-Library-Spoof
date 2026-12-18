@@ -126,7 +126,7 @@ if type(readfile) == "function" and type(isfile) == "function" then
     local ok, savedModel = pcall(function()
         if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
     end)
-    if ok and (savedModel == "Isonash" or savedModel == "Malfoid") then
+    if ok and (savedModel == "Isonash" or savedModel == "Malfoid" or savedModel == "Chun-Li") then
         SELECTED_MODEL = savedModel
     end
 end
@@ -141,6 +141,11 @@ local MODEL_ASSETS = {
         Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid1.png",
         Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid2.png",
         Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid3.png",
+    },
+    ["Chun-Li"] = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li3.png",
     },
 }
 
@@ -170,9 +175,13 @@ end)
 -- COR DE DESTAQUE POR MODELO (só isso muda!)
 --==============================================
 local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),   -- vermelho
-    Malfoid = Color3.fromRGB(35, 190, 85),   -- verde
+    Isonash = Color3.fromRGB(220, 50, 50),    -- vermelho
+    Malfoid = Color3.fromRGB(35, 190, 85),    -- verde
+    ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
 }
+
+-- Ordem dos modelos no dropdown
+local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li" }
 
 --==============================================
 -- UTILITÁRIOS
@@ -546,7 +555,6 @@ local function Build(userConfig)
 
     --==============================================
     -- REGISTRO DE ACCENT (única cor que muda!)
-    -- Aqui só registramos elementos que usam a cor de destaque (Accent)
     --==============================================
     local AccentRegistry = {}
 
@@ -557,7 +565,6 @@ local function Build(userConfig)
         })
     end
 
-    -- Para elementos com estado (toggle: state → Accent, senão Tertiary)
     local AccentStateRegistry = {}
 
     local function regAccentState(instance, property, stateFn)
@@ -568,7 +575,6 @@ local function Build(userConfig)
         })
     end
 
-    -- Aplica apenas o Accent (o resto fica igual)
     local function applyAccent(color)
         THEME.Accent = color
 
@@ -589,7 +595,6 @@ local function Build(userConfig)
             end
         end
 
-        -- Borda da janela principal
         if MainOutline then
             MainOutline.Color = color
         end
@@ -618,7 +623,6 @@ local function Build(userConfig)
         TextXAlignment = Enum.TextXAlignment.Left,
     })
 
-    -- Botões da topbar
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
             Parent = Topbar,
@@ -659,7 +663,6 @@ local function Build(userConfig)
             })
         end)
 
-        -- Botão da topbar: se hover/pressed → Accent; senão Tertiary (cinza)
         regAccentState(btn, "BackgroundColor3", function()
             if hovering or pressed then
                 return THEME.Accent
@@ -717,7 +720,6 @@ local function Build(userConfig)
         SELECTED_MODEL = model
         persistModel(model)
 
-        -- Assets
         local assets = loadModelAssets(model)
         if assets.Icon then
             ToggleIcon.Image = assets.Icon
@@ -741,16 +743,14 @@ local function Build(userConfig)
             end)
         end
 
-        -- Aplica APENAS o accent (vermelho → verde)
         applyAccent(MODEL_ACCENT[model])
 
-        -- Atualiza dropdown
         for _, item in ipairs(modelItems) do
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
         end
     end
 
-    for _, modelName in ipairs({"Isonash", "Malfoid"}) do
+    for _, modelName in ipairs(MODEL_ORDER) do
         local item = new("TextButton", {
             Parent = ModelDropdown,
             Name = modelName,
@@ -778,8 +778,9 @@ local function Build(userConfig)
     ModelBtn.MouseButton1Click:Connect(function()
         local opening = not ModelDropdown.Visible
         ModelDropdown.Visible = opening
+        local height = #MODEL_ORDER * 38 + 8
         tween(ModelDropdown, 0.18, {
-            Size = UDim2.fromOffset(142, opening and 82 or 0)
+            Size = UDim2.fromOffset(142, opening and height or 0)
         })
     end)
 
