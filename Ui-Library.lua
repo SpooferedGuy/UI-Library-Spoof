@@ -43,7 +43,6 @@ local DEFAULT_CONFIG = {
 
     ReferenceScreenWidth = 1080,
 
-    -- Paleta padrão (usada por Isonash, Malfoid, Chun-Li, Astolfo)
     Theme = {
         Background = Color3.fromRGB(25, 25, 30),
         Secondary  = Color3.fromRGB(35, 35, 42),
@@ -98,42 +97,42 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos que só trocam a cor de destaque)
+-- Accent por modelo (usado pelos modelos "só accent")
 local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),      -- vermelho
-    Malfoid = Color3.fromRGB(35, 190, 85),      -- verde
-    ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
-    Astolfo = Color3.fromRGB(255, 105, 180),    -- rosa
-    Tomoko = Color3.fromRGB(0, 0, 0),           -- preto (accent)
-    YoRHa = Color3.fromRGB(0, 0, 0),            -- preto (accent)
+    Isonash = Color3.fromRGB(220, 50, 50),
+    Malfoid = Color3.fromRGB(35, 190, 85),
+    ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
+    Astolfo = Color3.fromRGB(255, 105, 180),
+    Tomoko = Color3.fromRGB(0, 0, 0),
+    YoRHa = Color3.fromRGB(255, 255, 255), -- accent branco
 }
 
--- Override completo de paleta (Tomoko e YoRHa usam)
+-- Overrides de paleta completa (Tomoko, YoRHa)
 -- Se um modelo está aqui, sua paleta SUBSTITUI a padrão inteira.
 local MODEL_PALETTE_OVERRIDES = {
     Tomoko = {
-        Background = Color3.fromRGB(0, 0, 0),       -- preto puro (janela)
-        Secondary  = Color3.fromRGB(0, 0, 0),       -- preto puro (topbar/sidebar)
-        Tertiary   = Color3.fromRGB(20, 20, 20),    -- cinza bem escuro (campos/botões)
-        Accent     = Color3.fromRGB(0, 0, 0),       -- accent preto
-        Text       = Color3.fromRGB(190, 190, 190), -- textos cinza
-        SubText    = Color3.fromRGB(140, 140, 140), -- subtexto cinza mais escuro
-        Stroke     = Color3.fromRGB(50, 50, 50),    -- stroke cinza escuro
+        Background = Color3.fromRGB(0, 0, 0),
+        Secondary  = Color3.fromRGB(0, 0, 0),
+        Tertiary   = Color3.fromRGB(20, 20, 20),
+        Accent     = Color3.fromRGB(0, 0, 0),
+        Text       = Color3.fromRGB(190, 190, 190),
+        SubText    = Color3.fromRGB(140, 140, 140),
+        Stroke     = Color3.fromRGB(50, 50, 50),
     },
     YoRHa = {
-        Background = Color3.fromRGB(255, 255, 255), -- branco (janela)
-        Secondary  = Color3.fromRGB(255, 255, 255), -- branco (topbar/sidebar)
+        Background = Color3.fromRGB(255, 255, 255), -- branco
+        Secondary  = Color3.fromRGB(255, 255, 255), -- topbar/sidebar brancas
         Tertiary   = Color3.fromRGB(230, 230, 230), -- cinza claro (campos/botões)
-        Accent     = Color3.fromRGB(0, 0, 0),       -- accent preto
-        Text       = Color3.fromRGB(240, 240, 245), -- cor padrão
-        SubText    = Color3.fromRGB(160, 160, 170), -- cor padrão
-        Stroke     = Color3.fromRGB(200, 200, 200), -- stroke cinza claro
+        Accent     = Color3.fromRGB(255, 255, 255), -- accent branco
+        Text       = Color3.fromRGB(0, 0, 0),       -- texto preto
+        SubText    = Color3.fromRGB(70, 70, 70),    -- subtexto cinza escuro
+        Stroke     = Color3.fromRGB(0, 0, 0),       -- outline preta
     },
 }
 
 local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo", "Tomoko", "YoRHa" }
 
--- Paleta "base" (Isonash) para saber o que restaurar ao sair dos temas completos
+-- Paleta base (Isonash) para restaurar ao sair de um override
 local BASE_THEME = {
     Background = Color3.fromRGB(25, 25, 30),
     Secondary  = Color3.fromRGB(35, 35, 42),
@@ -661,7 +660,7 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    local MainOutline = stroke(Main, THEME.Accent, 2)
+    local MainOutline = stroke(Main, THEME.Stroke, 2)
 
     --==============================================
     -- ESCALA
@@ -708,7 +707,7 @@ local function Build(userConfig)
     corner(Main, 14)
 
     --==============================================
-    -- REGISTRO DE CORES (fixas + com estado)
+    -- REGISTRO DE CORES
     --==============================================
     local ColorRegistry = {}
     local function regColor(instance, property, themeKey)
@@ -748,7 +747,9 @@ local function Build(userConfig)
             end
         end
         if MainOutline then
-            MainOutline.Color = THEME.Accent
+            -- Outline usa THEME.Stroke (não Accent!)
+            -- Assim o YoRHa pode ter accent branco e outline preta
+            MainOutline.Color = THEME.Stroke
         end
     end
 
@@ -940,6 +941,7 @@ local function Build(userConfig)
             end)
         end
 
+        -- Paleta
         local override = MODEL_PALETTE_OVERRIDES[model]
         if override then
             for k, v in pairs(override) do THEME[k] = v end
