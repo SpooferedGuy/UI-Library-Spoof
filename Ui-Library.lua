@@ -122,7 +122,6 @@ local MODEL_THEME = {
         Accent = Color3.fromRGB(255, 105, 180),
     },
     Tomoko = {
-        -- Tema completo: fundos pretos, accent preto, textos cinzas
         Background = Color3.fromRGB(0, 0, 0),
         Secondary  = Color3.fromRGB(10, 10, 10),
         Tertiary   = Color3.fromRGB(20, 20, 20),
@@ -1037,13 +1036,14 @@ local function Build(userConfig)
 
     --==============================================
     -- SIDEBAR / CONTAINER
+    -- Usa Background (não Secondary) para ficar preto no Tomoko
     --==============================================
     local SIDEBAR_W = 195
     local Sidebar = new("ScrollingFrame", {
         Parent = Main,
         Size = UDim2.new(0, SIDEBAR_W, 1, -48),
         Position = UDim2.fromOffset(0, 48),
-        BackgroundColor3 = THEME.Secondary,
+        BackgroundColor3 = THEME.Background,
         BorderSizePixel = 0,
         ScrollBarThickness = 3,
         ScrollBarImageColor3 = THEME.Accent,
@@ -1051,7 +1051,7 @@ local function Build(userConfig)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
     })
     padding(Sidebar, 9)
-    regColor(Sidebar, "BackgroundColor3", "Secondary")
+    regColor(Sidebar, "BackgroundColor3", "Background")
     regColor(Sidebar, "ScrollBarImageColor3", "Accent")
     new("UIListLayout", { Parent = Sidebar, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 
@@ -1247,7 +1247,7 @@ local function Build(userConfig)
         local button = new("TextButton", {
             Parent = Sidebar,
             Size = UDim2.new(1, 0, 0, 42),
-            BackgroundColor3 = THEME.Tertiary,
+            BackgroundColor3 = THEME.Secondary, -- << usa Secondary (10,10,10 no Tomoko)
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Font = CONFIG.Font,
@@ -1258,7 +1258,6 @@ local function Build(userConfig)
             AutoButtonColor = false,
         })
         corner(button, 8)
-        regColor(button, "BackgroundColor3", "Tertiary")
 
         local page = new("ScrollingFrame", {
             Parent = Container,
@@ -1276,23 +1275,54 @@ local function Build(userConfig)
         regColor(page, "ScrollBarImageColor3", "Accent")
         new("UIListLayout", { Parent = page, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
 
+        -- Estado ativo/inativo do botão da aba (para o recolor refletir corretamente)
+        local isActive = false
+
+        local function updateButtonVisual()
+            if isActive then
+                button.BackgroundTransparency = 0
+                button.BackgroundColor3 = THEME.Secondary
+                button.TextColor3 = THEME.Text
+            else
+                button.BackgroundTransparency = 1
+                button.TextColor3 = THEME.SubText
+            end
+        end
+
+        -- Recolore o botão quando o tema muda
+        regColorState(button, "BackgroundColor3", function()
+            return THEME.Secondary
+        end)
+        regColorState(button, "TextColor3", function()
+            return isActive and THEME.Text or THEME.SubText
+        end)
+
         button.MouseButton1Click:Connect(function()
             for _, t in ipairs(Tabs) do
-                t.page.Visible = false
-                tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
+                t.isActive = false
+                t.updateVisual()
             end
+            isActive = true
             page.Visible = true
+            updateButtonVisual()
             tween(button, 0.15, { BackgroundTransparency = 0, TextColor3 = THEME.Text })
             if SearchOpen and SearchBox.Text ~= "" then applySearchFilter(SearchBox.Text) end
         end)
 
         if #Tabs == 0 then
+            isActive = true
             page.Visible = true
-            button.BackgroundTransparency = 0
-            button.TextColor3 = THEME.Text
+            updateButtonVisual()
         end
 
-        table.insert(Tabs, { button = button, page = page })
+        table.insert(Tabs, {
+            button = button,
+            page = page,
+            isActive = isActive,
+            updateVisual = function()
+                updateButtonVisual()
+            end,
+        })
 
         local API = {}
 
