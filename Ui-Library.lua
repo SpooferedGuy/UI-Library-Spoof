@@ -91,6 +91,11 @@ local MODEL_ASSETS = {
         Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko2.png",
         Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko3.png",
     },
+    YoRHa = {
+        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Yorha1.png",
+        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Yorha2.png",
+        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Yorha3.png",
+    },
 }
 
 -- Accent por modelo (usado pelos modelos que só trocam a cor de destaque)
@@ -100,9 +105,10 @@ local MODEL_ACCENT = {
     ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
     Astolfo = Color3.fromRGB(255, 105, 180),    -- rosa
     Tomoko = Color3.fromRGB(0, 0, 0),           -- preto (accent)
+    YoRHa = Color3.fromRGB(0, 0, 0),            -- preto (accent)
 }
 
--- Override completo de paleta (só Tomoko usa)
+-- Override completo de paleta (Tomoko e YoRHa usam)
 -- Se um modelo está aqui, sua paleta SUBSTITUI a padrão inteira.
 local MODEL_PALETTE_OVERRIDES = {
     Tomoko = {
@@ -114,11 +120,20 @@ local MODEL_PALETTE_OVERRIDES = {
         SubText    = Color3.fromRGB(140, 140, 140), -- subtexto cinza mais escuro
         Stroke     = Color3.fromRGB(50, 50, 50),    -- stroke cinza escuro
     },
+    YoRHa = {
+        Background = Color3.fromRGB(255, 255, 255), -- branco (janela)
+        Secondary  = Color3.fromRGB(255, 255, 255), -- branco (topbar/sidebar)
+        Tertiary   = Color3.fromRGB(230, 230, 230), -- cinza claro (campos/botões)
+        Accent     = Color3.fromRGB(0, 0, 0),       -- accent preto
+        Text       = Color3.fromRGB(240, 240, 245), -- cor padrão
+        SubText    = Color3.fromRGB(160, 160, 170), -- cor padrão
+        Stroke     = Color3.fromRGB(200, 200, 200), -- stroke cinza claro
+    },
 }
 
-local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo", "Tomoko" }
+local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo", "Tomoko", "YoRHa" }
 
--- Paleta "base" (Isonash) para saber o que restaurar ao sair do Tomoko
+-- Paleta "base" (Isonash) para saber o que restaurar ao sair dos temas completos
 local BASE_THEME = {
     Background = Color3.fromRGB(25, 25, 30),
     Secondary  = Color3.fromRGB(35, 35, 42),
@@ -483,7 +498,6 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
-    -- Aplica paleta inicial baseada no SELECTED_MODEL
     local function applyInitialTheme()
         local override = MODEL_PALETTE_OVERRIDES[SELECTED_MODEL]
         if override then
@@ -879,7 +893,6 @@ local function Build(userConfig)
         SELECTED_MODEL = model
         persistModel(model)
 
-        -- Assets
         local savedModel, savedNonce = readAssetState()
         local assets = nil
 
@@ -927,13 +940,10 @@ local function Build(userConfig)
             end)
         end
 
-        -- Paleta
         local override = MODEL_PALETTE_OVERRIDES[model]
         if override then
-            -- Modelo com paleta completa (Tomoko)
             for k, v in pairs(override) do THEME[k] = v end
         else
-            -- Modelo padrão: restaura base e troca só o accent
             for k, v in pairs(BASE_THEME) do THEME[k] = v end
             THEME.Accent = MODEL_ACCENT[model] or MODEL_ACCENT.Isonash
         end
