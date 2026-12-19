@@ -97,18 +97,17 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "só accent")
+-- Accent por modelo (usado pelos modelos "s? accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
     ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
     Astolfo = Color3.fromRGB(255, 105, 180),
     Tomoko = Color3.fromRGB(0, 0, 0),
-    YoRHa = Color3.fromRGB(255, 255, 255), -- accent branco
+    YoRHa = Color3.fromRGB(255, 255, 255),
 }
 
 -- Overrides de paleta completa (Tomoko, YoRHa)
--- Se um modelo está aqui, sua paleta SUBSTITUI a padrão inteira.
 local MODEL_PALETTE_OVERRIDES = {
     Tomoko = {
         Background = Color3.fromRGB(0, 0, 0),
@@ -120,19 +119,18 @@ local MODEL_PALETTE_OVERRIDES = {
         Stroke     = Color3.fromRGB(50, 50, 50),
     },
     YoRHa = {
-        Background = Color3.fromRGB(255, 255, 255), -- branco
-        Secondary  = Color3.fromRGB(255, 255, 255), -- topbar/sidebar brancas
-        Tertiary   = Color3.fromRGB(230, 230, 230), -- cinza claro (campos/botões)
-        Accent     = Color3.fromRGB(255, 255, 255), -- accent branco
-        Text       = Color3.fromRGB(0, 0, 0),       -- texto preto
-        SubText    = Color3.fromRGB(70, 70, 70),    -- subtexto cinza escuro
-        Stroke     = Color3.fromRGB(0, 0, 0),       -- outline preta
+        Background = Color3.fromRGB(255, 255, 255),
+        Secondary  = Color3.fromRGB(255, 255, 255),
+        Tertiary   = Color3.fromRGB(230, 230, 230),
+        Accent     = Color3.fromRGB(255, 255, 255),
+        Text       = Color3.fromRGB(0, 0, 0),
+        SubText    = Color3.fromRGB(70, 70, 70),
+        Stroke     = Color3.fromRGB(0, 0, 0),
     },
 }
 
 local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo", "Tomoko", "YoRHa" }
 
--- Paleta base (Isonash) para restaurar ao sair de um override
 local BASE_THEME = {
     Background = Color3.fromRGB(25, 25, 30),
     Secondary  = Color3.fromRGB(35, 35, 42),
@@ -175,7 +173,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILITÁRIOS DE ARQUIVO
+-- UTILIT?RIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -277,7 +275,7 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("Não é imagem (HTML)")
+                error("N?o ? imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
@@ -330,7 +328,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILITÁRIOS
+-- UTILIT?RIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -382,7 +380,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSIST?NCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -518,7 +516,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE
+    -- BOT?O FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -747,8 +745,6 @@ local function Build(userConfig)
             end
         end
         if MainOutline then
-            -- Outline usa THEME.Stroke (não Accent!)
-            -- Assim o YoRHa pode ter accent branco e outline preta
             MainOutline.Color = THEME.Stroke
         end
     end
@@ -830,10 +826,10 @@ local function Build(userConfig)
         return btn
     end
 
-    local CloseBtn    = makeTopButton("✕", -46, 20)
-    local SettingsBtn = makeTopButton("⚙", -90, 22)
-    local SearchBtn   = makeTopButton("🔍", -134, 20)
-    local ModelBtn    = makeTopButton("🎨", -178, 18)
+    local CloseBtn    = makeTopButton("?", -46, 20)
+    local SettingsBtn = makeTopButton("?", -90, 22)
+    local SearchBtn   = makeTopButton("?", -134, 20)
+    local ModelBtn    = makeTopButton("?", -178, 18)
     ModelBtn.ZIndex = 20
 
     local ModelDropdown = new("Frame", {
@@ -1037,7 +1033,7 @@ local function Build(userConfig)
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Font = CONFIG.FontBold,
-        Text = "✕",
+        Text = "?",
         TextColor3 = THEME.SubText,
         TextSize = 19,
         AutoButtonColor = false,
@@ -1251,9 +1247,11 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIA??O DE ABAS (CORRIGIDO)
     --==============================================
     local function CreateTab(name)
+        local isActive = false
+
         local button = new("TextButton", {
             Parent = Sidebar,
             Size = UDim2.new(1, 0, 0, 42),
@@ -1268,8 +1266,13 @@ local function Build(userConfig)
             AutoButtonColor = false,
         })
         corner(button, 8)
-        regColor(button, "BackgroundColor3", "Tertiary")
-        regColor(button, "TextColor3", "SubText")
+
+        regState(button, "BackgroundColor3", function()
+            return THEME.Tertiary
+        end)
+        regState(button, "TextColor3", function()
+            return isActive and THEME.Text or THEME.SubText
+        end)
 
         local page = new("ScrollingFrame", {
             Parent = Container,
@@ -1289,21 +1292,30 @@ local function Build(userConfig)
 
         button.MouseButton1Click:Connect(function()
             for _, t in ipairs(Tabs) do
+                t.isActive = false
                 t.page.Visible = false
-                tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
+                tween(t.button, 0.15, {
+                    BackgroundTransparency = 1,
+                    TextColor3 = THEME.SubText,
+                })
             end
+            isActive = true
             page.Visible = true
-            tween(button, 0.15, { BackgroundTransparency = 0, TextColor3 = THEME.Text })
+            tween(button, 0.15, {
+                BackgroundTransparency = 0,
+                TextColor3 = THEME.Text,
+            })
             if SearchOpen and SearchBox.Text ~= "" then applySearchFilter(SearchBox.Text) end
         end)
 
         if #Tabs == 0 then
+            isActive = true
             page.Visible = true
             button.BackgroundTransparency = 0
             button.TextColor3 = THEME.Text
         end
 
-        table.insert(Tabs, { button = button, page = page })
+        table.insert(Tabs, { button = button, page = page, isActive = isActive })
 
         local API = {}
 
@@ -1366,16 +1378,26 @@ local function Build(userConfig)
             regColor(d, "TextColor3", "SubText")
         end
 
+        -- CORRIGIDO: texto do bot?o agora respeita contraste com Accent e ? registrado
         function API.AddButton(text, callback)
             local btn = new("TextButton", {
                 Parent = page, Size = UDim2.new(1, 0, 0, 45),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
                 Font = CONFIG.FontBold, Text = text,
-                TextColor3 = Color3.new(1, 1, 1), TextSize = 19,
+                TextColor3 = THEME.Text, TextSize = 19,
                 AutoButtonColor = false,
             })
             corner(btn, 8)
             regColor(btn, "BackgroundColor3", "Accent")
+            regState(btn, "TextColor3", function()
+                local accent = THEME.Accent
+                local lum = 0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B
+                if lum > 0.5 then
+                    return THEME.Text
+                else
+                    return Color3.new(1, 1, 1)
+                end
+            end)
             btn.MouseEnter:Connect(function()
                 tween(btn, 0.15, { BackgroundColor3 = THEME.Accent:Lerp(Color3.new(1,1,1), 0.15) })
             end)
@@ -1623,7 +1645,7 @@ local function Build(userConfig)
             local arrow = new("TextLabel", {
                 Parent = selector, BackgroundTransparency = 1,
                 Size = UDim2.fromOffset(30, 39), Position = UDim2.new(1, -36, 0, 0),
-                Font = CONFIG.FontBold, Text = "▼",
+                Font = CONFIG.FontBold, Text = "?",
                 TextColor3 = THEME.Accent, TextSize = 15,
             })
             regColor(arrow, "TextColor3", "Accent")
@@ -1690,7 +1712,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURA??ES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
@@ -1875,9 +1897,11 @@ local function Build(userConfig)
 
     SettingsBtn.MouseButton1Click:Connect(function()
         for _, t in ipairs(Tabs) do
+            t.isActive = false
             t.page.Visible = false
             tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
         end
+        SettingsTab.isActive = true
         SettingsTab.page.Visible = true
         if SearchOpen and SearchBox.Text ~= "" then applySearchFilter(SearchBox.Text) end
     end)
