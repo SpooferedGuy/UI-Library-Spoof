@@ -62,7 +62,7 @@ local DEFAULT_CONFIG = {
 }
 
 --==============================================
--- MODELOS
+-- MODELOS (declarado PRIMEIRO!)
 --==============================================
 local MODEL_ASSETS = {
     Isonash = {
@@ -93,7 +93,7 @@ local MODEL_ASSETS = {
 }
 
 --==============================================
--- PALETA BASE
+-- PALETA BASE (usada por Isonash e como base pros outros)
 --==============================================
 local BASE_PALETTE = {
     Background = Color3.fromRGB(25, 25, 30),
@@ -106,7 +106,8 @@ local BASE_PALETTE = {
 }
 
 --==============================================
--- TEMA POR MODELO
+-- TEMA DE CADA MODELO
+-- Modelos que não especificam uma chave herdam de BASE_PALETTE.
 --==============================================
 local MODEL_THEME = {
     Isonash = {
@@ -122,16 +123,18 @@ local MODEL_THEME = {
         Accent = Color3.fromRGB(255, 105, 180),
     },
     Tomoko = {
+        -- Tema completo: accent branco, tudo preto
         Background = Color3.fromRGB(0, 0, 0),
         Secondary  = Color3.fromRGB(10, 10, 10),
         Tertiary   = Color3.fromRGB(20, 20, 20),
-        Accent     = Color3.fromRGB(0, 0, 0),
-        Text       = Color3.fromRGB(200, 200, 200),
-        SubText    = Color3.fromRGB(140, 140, 140),
-        Stroke     = Color3.fromRGB(50, 50, 50),
+        Accent     = Color3.fromRGB(255, 255, 255),
+        Text       = Color3.fromRGB(0, 0, 0),
+        SubText    = Color3.fromRGB(60, 60, 60),
+        Stroke     = Color3.fromRGB(40, 40, 40),
     },
 }
 
+-- Helper: resolve o tema completo de um modelo (com fallback pra BASE_PALETTE)
 local function resolveModelTheme(model)
     local overrides = MODEL_THEME[model] or {}
     local out = {}
@@ -497,6 +500,7 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
+    -- Aplica a paleta inicial do modelo selecionado ANTES de criar a UI
     local initialTheme = resolveModelTheme(SELECTED_MODEL)
     for k, v in pairs(initialTheme) do
         THEME[k] = v
@@ -701,7 +705,8 @@ local function Build(userConfig)
     corner(Main, 14)
 
     --==============================================
-    -- REGISTRO DE CORES
+    -- REGISTRO DE CORES (agora com TODAS as chaves)
+    -- Cada elemento registra qual propriedade usa qual chave da THEME.
     --==============================================
     local ColorRegistry = {}
 
@@ -723,11 +728,14 @@ local function Build(userConfig)
         })
     end
 
+    -- Aplica a paleta inteira (Background, Secondary, Tertiary, Accent, Text, SubText, Stroke)
     local function applyTheme(newPalette)
+        -- Atualiza THEME
         for k, v in pairs(newPalette) do
             THEME[k] = v
         end
 
+        -- Aplica cores fixas
         for _, entry in ipairs(ColorRegistry) do
             local inst = entry.instance
             if inst and inst.Parent then
@@ -738,6 +746,7 @@ local function Build(userConfig)
             end
         end
 
+        -- Aplica cores com estado (toggles, botões em hover, etc.)
         for _, entry in ipairs(ColorStateRegistry) do
             local inst = entry.instance
             if inst and inst.Parent then
@@ -748,6 +757,7 @@ local function Build(userConfig)
             end
         end
 
+        -- Outline da janela
         if MainOutline then
             MainOutline.Color = THEME.Accent
         end
@@ -868,6 +878,9 @@ local function Build(userConfig)
         end
     end
 
+    --==============================================
+    -- APLICA ASSETS NA UI
+    --==============================================
     local function applyAssetsToUI(assets)
         if not assets then return end
         if assets.Icon then
@@ -938,6 +951,7 @@ local function Build(userConfig)
             end)
         end
 
+        -- Aplica tema COMPLETO do modelo
         local newTheme = resolveModelTheme(model)
         applyTheme(newTheme)
 
@@ -1036,14 +1050,13 @@ local function Build(userConfig)
 
     --==============================================
     -- SIDEBAR / CONTAINER
-    -- Sidebar usa Background (preto puro no Tomoko)
     --==============================================
     local SIDEBAR_W = 195
     local Sidebar = new("ScrollingFrame", {
         Parent = Main,
         Size = UDim2.new(0, SIDEBAR_W, 1, -48),
         Position = UDim2.fromOffset(0, 48),
-        BackgroundColor3 = THEME.Background,
+        BackgroundColor3 = THEME.Secondary,
         BorderSizePixel = 0,
         ScrollBarThickness = 3,
         ScrollBarImageColor3 = THEME.Accent,
@@ -1051,7 +1064,7 @@ local function Build(userConfig)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
     })
     padding(Sidebar, 9)
-    regColor(Sidebar, "BackgroundColor3", "Background")
+    regColor(Sidebar, "BackgroundColor3", "Secondary")
     regColor(Sidebar, "ScrollBarImageColor3", "Accent")
     new("UIListLayout", { Parent = Sidebar, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 
@@ -1365,6 +1378,7 @@ local function Build(userConfig)
             })
             corner(btn, 8)
             regColor(btn, "BackgroundColor3", "Accent")
+            -- Texto do botão: se Accent for claro (Tomoko), usa preto; senão branco
             regColorState(btn, "TextColor3", function()
                 local acc = THEME.Accent
                 local lum = 0.299 * acc.R + 0.587 * acc.G + 0.114 * acc.B
