@@ -93,7 +93,7 @@ local MODEL_ASSETS = {
 }
 
 --==============================================
--- PALETA BASE (usada por Isonash e como base pros outros)
+-- PALETA BASE
 --==============================================
 local BASE_PALETTE = {
     Background = Color3.fromRGB(25, 25, 30),
@@ -103,11 +103,13 @@ local BASE_PALETTE = {
     Text       = Color3.fromRGB(240, 240, 245),
     SubText    = Color3.fromRGB(160, 160, 170),
     Stroke     = Color3.fromRGB(60, 60, 70),
+    -- Knob do toggle: padrão branco. Tomoko sobrescreve também pra branco,
+    -- mas mantemos a chave para permitir customização futura.
+    ToggleKnob = Color3.fromRGB(255, 255, 255),
 }
 
 --==============================================
 -- TEMA DE CADA MODELO
--- Modelos que não especificam uma chave herdam de BASE_PALETTE.
 --==============================================
 local MODEL_THEME = {
     Isonash = {
@@ -123,18 +125,19 @@ local MODEL_THEME = {
         Accent = Color3.fromRGB(255, 105, 180),
     },
     Tomoko = {
-        -- Tema completo: accent branco, tudo preto
+        -- Tema: accent preto, textos brancos, fundos pretos
         Background = Color3.fromRGB(0, 0, 0),
         Secondary  = Color3.fromRGB(10, 10, 10),
-        Tertiary   = Color3.fromRGB(20, 20, 20),
-        Accent     = Color3.fromRGB(255, 255, 255),
-        Text       = Color3.fromRGB(0, 0, 0),
-        SubText    = Color3.fromRGB(60, 60, 60),
-        Stroke     = Color3.fromRGB(40, 40, 40),
+        Tertiary   = Color3.fromRGB(22, 22, 22),
+        Accent     = Color3.fromRGB(0, 0, 0),
+        Text       = Color3.fromRGB(255, 255, 255),
+        SubText    = Color3.fromRGB(180, 180, 180),
+        Stroke     = Color3.fromRGB(80, 80, 80),
+        -- Knob do toggle: SEMPRE branco (para contrastar com accent preto)
+        ToggleKnob = Color3.fromRGB(255, 255, 255),
     },
 }
 
--- Helper: resolve o tema completo de um modelo (com fallback pra BASE_PALETTE)
 local function resolveModelTheme(model)
     local overrides = MODEL_THEME[model] or {}
     local out = {}
@@ -500,7 +503,7 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
-    -- Aplica a paleta inicial do modelo selecionado ANTES de criar a UI
+    -- Aplica paleta inicial
     local initialTheme = resolveModelTheme(SELECTED_MODEL)
     for k, v in pairs(initialTheme) do
         THEME[k] = v
@@ -705,8 +708,7 @@ local function Build(userConfig)
     corner(Main, 14)
 
     --==============================================
-    -- REGISTRO DE CORES (agora com TODAS as chaves)
-    -- Cada elemento registra qual propriedade usa qual chave da THEME.
+    -- REGISTRO DE CORES
     --==============================================
     local ColorRegistry = {}
 
@@ -728,14 +730,11 @@ local function Build(userConfig)
         })
     end
 
-    -- Aplica a paleta inteira (Background, Secondary, Tertiary, Accent, Text, SubText, Stroke)
     local function applyTheme(newPalette)
-        -- Atualiza THEME
         for k, v in pairs(newPalette) do
             THEME[k] = v
         end
 
-        -- Aplica cores fixas
         for _, entry in ipairs(ColorRegistry) do
             local inst = entry.instance
             if inst and inst.Parent then
@@ -746,7 +745,6 @@ local function Build(userConfig)
             end
         end
 
-        -- Aplica cores com estado (toggles, botões em hover, etc.)
         for _, entry in ipairs(ColorStateRegistry) do
             local inst = entry.instance
             if inst and inst.Parent then
@@ -757,7 +755,6 @@ local function Build(userConfig)
             end
         end
 
-        -- Outline da janela
         if MainOutline then
             MainOutline.Color = THEME.Accent
         end
@@ -788,6 +785,9 @@ local function Build(userConfig)
     })
     regColor(titleLbl, "TextColor3", "Text")
 
+    -- Botão da topbar: em repouso usa Tertiary; hover/pressed usa Accent.
+    -- O texto precisa contrastar com o fundo em ambos os estados.
+    -- Solução: calcular luminância do fundo para escolher texto branco ou preto.
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
             Parent = Topbar,
@@ -807,25 +807,47 @@ local function Build(userConfig)
         local hovering = false
         local pressed = false
 
+        local function textColorFor(bg)
+            local lum = 0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B
+            if lum > 0.5 then
+                return Color3.fromRGB(0, 0, 0)
+            else
+                return Color3.fromRGB(255, 255, 255)
+            end
+        end
+
+        local function currentBg()
+            if hovering or pressed then return THEME.Accent end
+            return THEME.Tertiary
+        end
+
+        local function refreshText()
+            btn.TextColor3 = textColorFor(currentBg())
+        end
+
         btn.MouseEnter:Connect(function()
             hovering = true
             tween(btn, 0.15, { BackgroundColor3 = THEME.Accent })
+            refreshText()
         end)
         btn.MouseLeave:Connect(function()
             hovering = false
             if not pressed then
                 tween(btn, 0.15, { BackgroundColor3 = THEME.Tertiary })
+                refreshText()
             end
         end)
         btn.MouseButton1Down:Connect(function()
             pressed = true
             tween(btn, 0.08, { BackgroundColor3 = THEME.Accent })
+            refreshText()
         end)
         btn.MouseButton1Up:Connect(function()
             pressed = false
             tween(btn, 0.08, {
                 BackgroundColor3 = hovering and THEME.Accent or THEME.Tertiary
             })
+            refreshText()
         end)
 
         regColorState(btn, "BackgroundColor3", function()
@@ -835,7 +857,9 @@ local function Build(userConfig)
                 return THEME.Tertiary
             end
         end)
-        regColor(btn, "TextColor3", "Text")
+        regColorState(btn, "TextColor3", function()
+            return textColorFor(currentBg())
+        end)
 
         return btn
     end
@@ -878,9 +902,6 @@ local function Build(userConfig)
         end
     end
 
-    --==============================================
-    -- APLICA ASSETS NA UI
-    --==============================================
     local function applyAssetsToUI(assets)
         if not assets then return end
         if assets.Icon then
@@ -951,7 +972,6 @@ local function Build(userConfig)
             end)
         end
 
-        -- Aplica tema COMPLETO do modelo
         local newTheme = resolveModelTheme(model)
         applyTheme(newTheme)
 
@@ -1378,7 +1398,6 @@ local function Build(userConfig)
             })
             corner(btn, 8)
             regColor(btn, "BackgroundColor3", "Accent")
-            -- Texto do botão: se Accent for claro (Tomoko), usa preto; senão branco
             regColorState(btn, "TextColor3", function()
                 local acc = THEME.Accent
                 local lum = 0.299 * acc.R + 0.587 * acc.G + 0.114 * acc.B
@@ -1430,12 +1449,15 @@ local function Build(userConfig)
             regColorState(switch, "BackgroundColor3", function()
                 return state and THEME.Accent or THEME.Tertiary
             end)
+            -- Knob do toggle: SEMPRE branco (THEME.ToggleKnob), para contraste
+            -- com o accent preto do Tomoko.
             local knob = new("Frame", {
                 Parent = switch, Size = UDim2.fromOffset(21, 21),
                 Position = state and UDim2.new(1, -25, 0.5, -10) or UDim2.fromOffset(5, 5),
-                BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+                BackgroundColor3 = THEME.ToggleKnob, BorderSizePixel = 0,
             })
             corner(knob, 11)
+            regColor(knob, "BackgroundColor3", "ToggleKnob")
 
             RuntimeConfig[configKey] = state
             ControlRegistry[configKey] = function(newValue)
@@ -1539,7 +1561,18 @@ local function Build(userConfig)
                 Text = tostring(value), TextColor3 = THEME.Accent,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right,
             })
-            regColor(valueLbl, "TextColor3", "Accent")
+            -- Valor do slider: precisa contrastar com o fundo do card (Secondary).
+            -- Em Tomoko, Accent é preto e Secondary é preto -> invisível.
+            -- Solução: usar Text (branco) se Accent for escuro, senão Accent.
+            regColorState(valueLbl, "TextColor3", function()
+                local acc = THEME.Accent
+                local lum = 0.299 * acc.R + 0.587 * acc.G + 0.114 * acc.B
+                if lum < 0.15 then
+                    return THEME.Text
+                else
+                    return THEME.Accent
+                end
+            end)
             local bar = new("Frame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 12),
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
@@ -1638,7 +1671,16 @@ local function Build(userConfig)
                 Font = CONFIG.FontBold, Text = "▼",
                 TextColor3 = THEME.Accent, TextSize = 15,
             })
-            regColor(arrow, "TextColor3", "Accent")
+            -- Seta: se Accent escuro (Tomoko), usa Text (branco) para ficar visível
+            regColorState(arrow, "TextColor3", function()
+                local acc = THEME.Accent
+                local lum = 0.299 * acc.R + 0.587 * acc.G + 0.114 * acc.B
+                if lum < 0.15 then
+                    return THEME.Text
+                else
+                    return THEME.Accent
+                end
+            end)
             local list = new("Frame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 1, 6),
