@@ -1036,7 +1036,7 @@ local function Build(userConfig)
 
     --==============================================
     -- SIDEBAR / CONTAINER
-    -- Usa Background (não Secondary) para ficar preto no Tomoko
+    -- Sidebar usa Background (preto puro no Tomoko)
     --==============================================
     local SIDEBAR_W = 195
     local Sidebar = new("ScrollingFrame", {
@@ -1247,7 +1247,7 @@ local function Build(userConfig)
         local button = new("TextButton", {
             Parent = Sidebar,
             Size = UDim2.new(1, 0, 0, 42),
-            BackgroundColor3 = THEME.Secondary, -- << usa Secondary (10,10,10 no Tomoko)
+            BackgroundColor3 = THEME.Tertiary,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Font = CONFIG.Font,
@@ -1258,6 +1258,7 @@ local function Build(userConfig)
             AutoButtonColor = false,
         })
         corner(button, 8)
+        regColor(button, "BackgroundColor3", "Tertiary")
 
         local page = new("ScrollingFrame", {
             Parent = Container,
@@ -1275,54 +1276,23 @@ local function Build(userConfig)
         regColor(page, "ScrollBarImageColor3", "Accent")
         new("UIListLayout", { Parent = page, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
 
-        -- Estado ativo/inativo do botão da aba (para o recolor refletir corretamente)
-        local isActive = false
-
-        local function updateButtonVisual()
-            if isActive then
-                button.BackgroundTransparency = 0
-                button.BackgroundColor3 = THEME.Secondary
-                button.TextColor3 = THEME.Text
-            else
-                button.BackgroundTransparency = 1
-                button.TextColor3 = THEME.SubText
-            end
-        end
-
-        -- Recolore o botão quando o tema muda
-        regColorState(button, "BackgroundColor3", function()
-            return THEME.Secondary
-        end)
-        regColorState(button, "TextColor3", function()
-            return isActive and THEME.Text or THEME.SubText
-        end)
-
         button.MouseButton1Click:Connect(function()
             for _, t in ipairs(Tabs) do
-                t.isActive = false
-                t.updateVisual()
+                t.page.Visible = false
+                tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
             end
-            isActive = true
             page.Visible = true
-            updateButtonVisual()
             tween(button, 0.15, { BackgroundTransparency = 0, TextColor3 = THEME.Text })
             if SearchOpen and SearchBox.Text ~= "" then applySearchFilter(SearchBox.Text) end
         end)
 
         if #Tabs == 0 then
-            isActive = true
             page.Visible = true
-            updateButtonVisual()
+            button.BackgroundTransparency = 0
+            button.TextColor3 = THEME.Text
         end
 
-        table.insert(Tabs, {
-            button = button,
-            page = page,
-            isActive = isActive,
-            updateVisual = function()
-                updateButtonVisual()
-            end,
-        })
+        table.insert(Tabs, { button = button, page = page })
 
         local API = {}
 
