@@ -85,65 +85,16 @@ local MODEL_ASSETS = {
         Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo2.png",
         Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo3.png",
     },
-    Tomoko = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko3.png",
-    },
 }
 
---==============================================
--- PALETA BASE (usada por Isonash e como base pros outros)
---==============================================
-local BASE_PALETTE = {
-    Background = Color3.fromRGB(25, 25, 30),
-    Secondary  = Color3.fromRGB(35, 35, 42),
-    Tertiary   = Color3.fromRGB(45, 45, 55),
-    Accent     = Color3.fromRGB(220, 50, 50),
-    Text       = Color3.fromRGB(240, 240, 245),
-    SubText    = Color3.fromRGB(160, 160, 170),
-    Stroke     = Color3.fromRGB(60, 60, 70),
+local MODEL_ACCENT = {
+    Isonash = Color3.fromRGB(220, 50, 50),      -- vermelho
+    Malfoid = Color3.fromRGB(35, 190, 85),      -- verde
+    ["Chun-Li"] = Color3.fromRGB(35, 120, 220), -- azul
+    Astolfo = Color3.fromRGB(255, 105, 180),    -- rosa
 }
 
---==============================================
--- TEMA DE CADA MODELO
--- Modelos que não especificam uma chave herdam de BASE_PALETTE.
---==============================================
-local MODEL_THEME = {
-    Isonash = {
-        Accent = Color3.fromRGB(220, 50, 50),
-    },
-    Malfoid = {
-        Accent = Color3.fromRGB(35, 190, 85),
-    },
-    ["Chun-Li"] = {
-        Accent = Color3.fromRGB(35, 120, 220),
-    },
-    Astolfo = {
-        Accent = Color3.fromRGB(255, 105, 180),
-    },
-    Tomoko = {
-        -- Tema completo: accent branco, tudo preto
-        Background = Color3.fromRGB(0, 0, 0),
-        Secondary  = Color3.fromRGB(10, 10, 10),
-        Tertiary   = Color3.fromRGB(20, 20, 20),
-        Accent     = Color3.fromRGB(255, 255, 255),
-        Text       = Color3.fromRGB(0, 0, 0),
-        SubText    = Color3.fromRGB(60, 60, 60),
-        Stroke     = Color3.fromRGB(40, 40, 40),
-    },
-}
-
--- Helper: resolve o tema completo de um modelo (com fallback pra BASE_PALETTE)
-local function resolveModelTheme(model)
-    local overrides = MODEL_THEME[model] or {}
-    local out = {}
-    for k, v in pairs(BASE_PALETTE) do out[k] = v end
-    for k, v in pairs(overrides) do out[k] = v end
-    return out
-end
-
-local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo", "Tomoko" }
+local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo" }
 
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
@@ -500,11 +451,7 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
-    -- Aplica a paleta inicial do modelo selecionado ANTES de criar a UI
-    local initialTheme = resolveModelTheme(SELECTED_MODEL)
-    for k, v in pairs(initialTheme) do
-        THEME[k] = v
-    end
+    THEME.Accent = MODEL_ACCENT[SELECTED_MODEL] or MODEL_ACCENT.Isonash
 
     local ScreenGui = new("ScreenGui", {
         Name = CONFIG.ScriptName,
@@ -705,49 +652,38 @@ local function Build(userConfig)
     corner(Main, 14)
 
     --==============================================
-    -- REGISTRO DE CORES (agora com TODAS as chaves)
-    -- Cada elemento registra qual propriedade usa qual chave da THEME.
+    -- REGISTRO DE ACCENT
     --==============================================
-    local ColorRegistry = {}
+    local AccentRegistry = {}
 
-    local function regColor(instance, property, themeKey)
-        table.insert(ColorRegistry, {
+    local function regAccent(instance, property)
+        table.insert(AccentRegistry, {
             instance = instance,
             property = property,
-            themeKey = themeKey,
         })
     end
 
-    local ColorStateRegistry = {}
+    local AccentStateRegistry = {}
 
-    local function regColorState(instance, property, stateFn)
-        table.insert(ColorStateRegistry, {
+    local function regAccentState(instance, property, stateFn)
+        table.insert(AccentStateRegistry, {
             instance = instance,
             property = property,
             stateFn = stateFn,
         })
     end
 
-    -- Aplica a paleta inteira (Background, Secondary, Tertiary, Accent, Text, SubText, Stroke)
-    local function applyTheme(newPalette)
-        -- Atualiza THEME
-        for k, v in pairs(newPalette) do
-            THEME[k] = v
-        end
+    local function applyAccent(color)
+        THEME.Accent = color
 
-        -- Aplica cores fixas
-        for _, entry in ipairs(ColorRegistry) do
+        for _, entry in ipairs(AccentRegistry) do
             local inst = entry.instance
             if inst and inst.Parent then
-                local color = THEME[entry.themeKey]
-                if color then
-                    pcall(function() inst[entry.property] = color end)
-                end
+                pcall(function() inst[entry.property] = color end)
             end
         end
 
-        -- Aplica cores com estado (toggles, botões em hover, etc.)
-        for _, entry in ipairs(ColorStateRegistry) do
+        for _, entry in ipairs(AccentStateRegistry) do
             local inst = entry.instance
             if inst and inst.Parent then
                 local ok, c = pcall(entry.stateFn)
@@ -757,9 +693,8 @@ local function Build(userConfig)
             end
         end
 
-        -- Outline da janela
         if MainOutline then
-            MainOutline.Color = THEME.Accent
+            MainOutline.Color = color
         end
     end
 
@@ -773,9 +708,8 @@ local function Build(userConfig)
         BorderSizePixel = 0,
     })
     corner(Topbar, 14)
-    regColor(Topbar, "BackgroundColor3", "Secondary")
 
-    local titleLbl = new("TextLabel", {
+    new("TextLabel", {
         Parent = Topbar,
         BackgroundTransparency = 1,
         Size = UDim2.new(1, -120, 1, 0),
@@ -786,7 +720,6 @@ local function Build(userConfig)
         TextSize = 20,
         TextXAlignment = Enum.TextXAlignment.Left,
     })
-    regColor(titleLbl, "TextColor3", "Text")
 
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
@@ -828,14 +761,13 @@ local function Build(userConfig)
             })
         end)
 
-        regColorState(btn, "BackgroundColor3", function()
+        regAccentState(btn, "BackgroundColor3", function()
             if hovering or pressed then
                 return THEME.Accent
             else
                 return THEME.Tertiary
             end
         end)
-        regColor(btn, "TextColor3", "Text")
 
         return btn
     end
@@ -857,10 +789,8 @@ local function Build(userConfig)
         ZIndex = 30,
     })
     corner(ModelDropdown, 8)
-    local ModelDropdownStroke = stroke(ModelDropdown, THEME.Stroke, 1)
+    stroke(ModelDropdown, THEME.Stroke, 1)
     padding(ModelDropdown, 6)
-    regColor(ModelDropdown, "BackgroundColor3", "Background")
-    regColor(ModelDropdownStroke, "Color", "Stroke")
     new("UIListLayout", {
         Parent = ModelDropdown,
         Padding = UDim.new(0, 4),
@@ -951,9 +881,7 @@ local function Build(userConfig)
             end)
         end
 
-        -- Aplica tema COMPLETO do modelo
-        local newTheme = resolveModelTheme(model)
-        applyTheme(newTheme)
+        applyAccent(MODEL_ACCENT[model])
 
         for _, item in ipairs(modelItems) do
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
@@ -977,8 +905,6 @@ local function Build(userConfig)
             ZIndex = 31,
         })
         corner(item, 6)
-        regColor(item, "BackgroundColor3", "Secondary")
-        regColor(item, "TextColor3", "Text")
         table.insert(modelItems, item)
         item.MouseButton1Click:Connect(function()
             applyModel(modelName)
@@ -1010,7 +936,6 @@ local function Build(userConfig)
         ZIndex = 8,
     })
     corner(SearchPanel, 0)
-    regColor(SearchPanel, "BackgroundColor3", "Secondary")
 
     local SearchBox = new("TextBox", {
         Parent = SearchPanel,
@@ -1029,9 +954,6 @@ local function Build(userConfig)
         ZIndex = 9,
     })
     corner(SearchBox, 8); padding(SearchBox, 9)
-    regColor(SearchBox, "BackgroundColor3", "Tertiary")
-    regColor(SearchBox, "TextColor3", "Text")
-    regColor(SearchBox, "PlaceholderColor3", "SubText")
 
     local SearchClose = new("TextButton", {
         Parent = SearchPanel,
@@ -1046,7 +968,6 @@ local function Build(userConfig)
         AutoButtonColor = false,
         ZIndex = 9,
     })
-    regColor(SearchClose, "TextColor3", "SubText")
 
     --==============================================
     -- SIDEBAR / CONTAINER
@@ -1064,8 +985,7 @@ local function Build(userConfig)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
     })
     padding(Sidebar, 9)
-    regColor(Sidebar, "BackgroundColor3", "Secondary")
-    regColor(Sidebar, "ScrollBarImageColor3", "Accent")
+    regAccent(Sidebar, "ScrollBarImageColor3")
     new("UIListLayout", { Parent = Sidebar, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 
     local Container = new("Frame", {
@@ -1271,7 +1191,6 @@ local function Build(userConfig)
             AutoButtonColor = false,
         })
         corner(button, 8)
-        regColor(button, "BackgroundColor3", "Tertiary")
 
         local page = new("ScrollingFrame", {
             Parent = Container,
@@ -1286,7 +1205,7 @@ local function Build(userConfig)
             Visible = false,
         })
         padding(page, 15)
-        regColor(page, "ScrollBarImageColor3", "Accent")
+        regAccent(page, "ScrollBarImageColor3")
         new("UIListLayout", { Parent = page, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
 
         button.MouseButton1Click:Connect(function()
@@ -1317,7 +1236,7 @@ local function Build(userConfig)
                 TextColor3 = THEME.Accent, TextSize = 16,
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Accent")
+            regAccent(lbl, "TextColor3")
         end
 
         function API.AddChannel(title)
@@ -1326,20 +1245,18 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8)
-            regColor(frame, "BackgroundColor3", "Secondary")
             local bar = new("Frame", {
                 Parent = frame, Size = UDim2.new(0, 4, 1, -15),
                 Position = UDim2.new(0, 9, 0, 7),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
             })
-            regColor(bar, "BackgroundColor3", "Accent")
-            local lbl = new("TextLabel", {
+            regAccent(bar, "BackgroundColor3")
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, -30, 1, 0), Position = UDim2.fromOffset(24, 0),
                 Font = CONFIG.FontBold, Text = title, TextColor3 = THEME.Text,
                 TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
         end
 
         function API.AddParagraph(title, desc)
@@ -1349,23 +1266,20 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 15)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
             if title and title ~= "" then
-                local t = new("TextLabel", {
+                new("TextLabel", {
                     Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24),
                     Font = CONFIG.FontBold, Text = title, TextColor3 = THEME.Text,
                     TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
                 })
-                regColor(t, "TextColor3", "Text")
             end
-            local d = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
                 Font = CONFIG.Font, Text = desc or "", TextColor3 = THEME.SubText,
                 TextSize = 18, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(d, "TextColor3", "SubText")
         end
 
         function API.AddButton(text, callback)
@@ -1377,17 +1291,7 @@ local function Build(userConfig)
                 AutoButtonColor = false,
             })
             corner(btn, 8)
-            regColor(btn, "BackgroundColor3", "Accent")
-            -- Texto do botão: se Accent for claro (Tomoko), usa preto; senão branco
-            regColorState(btn, "TextColor3", function()
-                local acc = THEME.Accent
-                local lum = 0.299 * acc.R + 0.587 * acc.G + 0.114 * acc.B
-                if lum > 0.5 then
-                    return Color3.fromRGB(0, 0, 0)
-                else
-                    return Color3.fromRGB(255, 255, 255)
-                end
-            end)
+            regAccent(btn, "BackgroundColor3")
             btn.MouseEnter:Connect(function()
                 tween(btn, 0.15, { BackgroundColor3 = THEME.Accent:Lerp(Color3.new(1,1,1), 0.15) })
             end)
@@ -1411,15 +1315,13 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, -90, 1, 0),
                 Font = CONFIG.Font, Text = text, TextColor3 = THEME.Text,
                 TextSize = 19,
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
             local switch = new("TextButton", {
                 Parent = frame, Size = UDim2.fromOffset(60, 30),
                 Position = UDim2.new(1, -60, 0.5, -15),
@@ -1427,7 +1329,7 @@ local function Build(userConfig)
                 BorderSizePixel = 0, Text = "", AutoButtonColor = false,
             })
             corner(switch, 15)
-            regColorState(switch, "BackgroundColor3", function()
+            regAccentState(switch, "BackgroundColor3", function()
                 return state and THEME.Accent or THEME.Tertiary
             end)
             local knob = new("Frame", {
@@ -1477,14 +1379,12 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 21),
                 Font = CONFIG.FontBold, Text = text, TextColor3 = THEME.Text,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
             local configKey = "Input_" .. tostring(text)
             local box = new("TextBox", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 39),
@@ -1495,9 +1395,6 @@ local function Build(userConfig)
                 TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false,
             })
             corner(box, 8); padding(box, 9)
-            regColor(box, "BackgroundColor3", "Tertiary")
-            regColor(box, "TextColor3", "Text")
-            regColor(box, "PlaceholderColor3", "SubText")
 
             RuntimeConfig[configKey] = box.Text
             ControlRegistry[configKey] = function(newValue)
@@ -1524,34 +1421,31 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder })
             local header = new("Frame", { Parent = frame, Size = UDim2.new(1, 0, 0, 21), BackgroundTransparency = 1 })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = header, BackgroundTransparency = 1, Size = UDim2.new(0.6, 0, 1, 0),
                 Font = CONFIG.FontBold, Text = text, TextColor3 = THEME.Text,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
             local valueLbl = new("TextLabel", {
                 Parent = header, BackgroundTransparency = 1, Size = UDim2.new(0.4, 0, 1, 0),
                 Position = UDim2.new(0.6, 0, 0, 0), Font = CONFIG.Font,
                 Text = tostring(value), TextColor3 = THEME.Accent,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right,
             })
-            regColor(valueLbl, "TextColor3", "Accent")
+            regAccent(valueLbl, "TextColor3")
             local bar = new("Frame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 12),
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
             })
             corner(bar, 6)
-            regColor(bar, "BackgroundColor3", "Tertiary")
             local fill = new("Frame", {
                 Parent = bar, Size = UDim2.new((value - min) / (max - min), 0, 1, 0),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
             })
             corner(fill, 6)
-            regColor(fill, "BackgroundColor3", "Accent")
+            regAccent(fill, "BackgroundColor3")
 
             RuntimeConfig[configKey] = value
             ControlRegistry[configKey] = function(newValue)
@@ -1605,14 +1499,12 @@ local function Build(userConfig)
                 ClipsDescendants = false, ZIndex = 2,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 21),
                 Font = CONFIG.FontBold, Text = text, TextColor3 = THEME.Text,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2,
             })
-            regColor(lbl, "TextColor3", "Text")
             local selector = new("TextButton", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 39),
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
@@ -1622,8 +1514,6 @@ local function Build(userConfig)
                 AutoButtonColor = false, ZIndex = 2,
             })
             corner(selector, 8)
-            regColor(selector, "BackgroundColor3", "Tertiary")
-            regColor(selector, "TextColor3", "Text")
 
             RuntimeConfig[configKey] = selected
             ControlRegistry[configKey] = function(newValue)
@@ -1638,7 +1528,7 @@ local function Build(userConfig)
                 Font = CONFIG.FontBold, Text = "▼",
                 TextColor3 = THEME.Accent, TextSize = 15,
             })
-            regColor(arrow, "TextColor3", "Accent")
+            regAccent(arrow, "TextColor3")
             local list = new("Frame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 1, 6),
@@ -1646,7 +1536,6 @@ local function Build(userConfig)
                 Visible = false, ZIndex = 10, ClipsDescendants = true,
             })
             corner(list, 8); stroke(list, THEME.Stroke); padding(list, 6)
-            regColor(list, "BackgroundColor3", "Background")
             new("UIListLayout", { Parent = list, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
             for _, opt in ipairs(options) do
                 local item = new("TextButton", {
@@ -1659,8 +1548,6 @@ local function Build(userConfig)
                     AutoButtonColor = false, ZIndex = 11,
                 })
                 corner(item, 6)
-                regColor(item, "BackgroundColor3", "Secondary")
-                regColor(item, "TextColor3", "Text")
                 item.MouseEnter:Connect(function()
                     tween(item, 0.1, { BackgroundTransparency = 0 })
                 end)
@@ -1719,9 +1606,8 @@ local function Build(userConfig)
         ZIndex = 20,
     })
     corner(ProfileSelectorFrame, 8); padding(ProfileSelectorFrame, 12)
-    regColor(ProfileSelectorFrame, "BackgroundColor3", "Secondary")
 
-    local cfgLbl = new("TextLabel", {
+    new("TextLabel", {
         Parent = ProfileSelectorFrame,
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 21),
@@ -1732,7 +1618,6 @@ local function Build(userConfig)
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 21,
     })
-    regColor(cfgLbl, "TextColor3", "Text")
 
     local ProfileSelector = new("TextButton", {
         Parent = ProfileSelectorFrame,
@@ -1749,8 +1634,6 @@ local function Build(userConfig)
         ZIndex = 21,
     })
     corner(ProfileSelector, 8)
-    regColor(ProfileSelector, "BackgroundColor3", "Tertiary")
-    regColor(ProfileSelector, "TextColor3", "Text")
 
     local ProfileList = new("Frame", {
         Parent = ProfileSelectorFrame,
@@ -1763,7 +1646,6 @@ local function Build(userConfig)
         ClipsDescendants = true,
     })
     corner(ProfileList, 8); stroke(ProfileList, THEME.Stroke); padding(ProfileList, 6)
-    regColor(ProfileList, "BackgroundColor3", "Background")
     new("UIListLayout", {
         Parent = ProfileList,
         Padding = UDim.new(0, 3),
@@ -1793,8 +1675,6 @@ local function Build(userConfig)
                 ZIndex = 31,
             })
             corner(item, 6)
-            regColor(item, "BackgroundColor3", "Secondary")
-            regColor(item, "TextColor3", "Text")
             item.MouseButton1Click:Connect(function()
                 selectedProfile = name
                 ProfileSelector.Text = "  " .. name
