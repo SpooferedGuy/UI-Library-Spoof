@@ -97,7 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "só accent")
+-- Accent por modelo (usado pelos modelos "s? accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -173,7 +173,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILITÁRIOS DE ARQUIVO
+-- UTILIT?RIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -275,7 +275,7 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("Não é imagem (HTML)")
+                error("N?o ? imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
@@ -328,7 +328,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILITÁRIOS
+-- UTILIT?RIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -380,7 +380,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSIST?NCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -516,7 +516,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE
+    -- BOT?O FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -725,6 +725,9 @@ local function Build(userConfig)
         })
     end
 
+    -- CORRE??O: registra o fundo principal no ColorRegistry
+    regColor(Main, "BackgroundColor3", "Background")
+
     local function applyThemeColors()
         for _, entry in ipairs(ColorRegistry) do
             local inst = entry.instance
@@ -826,10 +829,10 @@ local function Build(userConfig)
         return btn
     end
 
-    local CloseBtn    = makeTopButton("✕", -46, 20)
-    local SettingsBtn = makeTopButton("⚙", -90, 22)
-    local SearchBtn   = makeTopButton("🔍", -134, 20)
-    local ModelBtn    = makeTopButton("🎨", -178, 18)
+    local CloseBtn    = makeTopButton("?", -46, 20)
+    local SettingsBtn = makeTopButton("?", -90, 22)
+    local SearchBtn   = makeTopButton("?", -134, 20)
+    local ModelBtn    = makeTopButton("?", -178, 18)
     ModelBtn.ZIndex = 20
 
     local ModelDropdown = new("Frame", {
@@ -1033,7 +1036,7 @@ local function Build(userConfig)
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Font = CONFIG.FontBold,
-        Text = "✕",
+        Text = "?",
         TextColor3 = THEME.SubText,
         TextSize = 19,
         AutoButtonColor = false,
@@ -1247,7 +1250,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIA??O DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1644,7 +1647,7 @@ local function Build(userConfig)
             local arrow = new("TextLabel", {
                 Parent = selector, BackgroundTransparency = 1,
                 Size = UDim2.fromOffset(30, 39), Position = UDim2.new(1, -36, 0, 0),
-                Font = CONFIG.FontBold, Text = "▼",
+                Font = CONFIG.FontBold, Text = "?",
                 TextColor3 = THEME.Accent, TextSize = 15,
             })
             regColor(arrow, "TextColor3", "Accent")
@@ -1711,7 +1714,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURA??ES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
