@@ -22,14 +22,14 @@ end
 ensureFolder()
 
 --==============================================
--- DEFAULTS
+-- DEFAULTS (o Config sobrescreve)
 --==============================================
 local DEFAULT_CONFIG = {
     Title = "UI Library",
     ScriptName = "CustomUILibrary",
-    IconImage = nil,
-    BackgroundImage = nil,
-    OrbitImage = nil,
+    IconImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
+    BackgroundImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
+    OrbitImage = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
     OrbitEnabled = true,
     OrbitRadius = 60,
     OrbitOffsetX = -11,
@@ -62,98 +62,7 @@ local DEFAULT_CONFIG = {
 }
 
 --==============================================
--- MODELOS
---==============================================
-local MODEL_ASSETS = {
-    Isonash = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Isonash3.png",
-    },
-    Malfoid = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Malfoid3.png",
-    },
-    ["Chun-Li"] = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Chun-Li3.png",
-    },
-    Astolfo = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Astolfo3.png",
-    },
-    Tomoko = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Tomoko3.png",
-    },
-    YoRHa = {
-        Icon = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Yorha1.png",
-        Background = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Yorha2.png",
-        Orbit = "https://raw.githubusercontent.com/SpooferedGuy/UI-Library-Spoof/main/Yorha3.png",
-    },
-}
-
--- Accent por modelo (usado pelos modelos "só accent")
-local MODEL_ACCENT = {
-    Isonash = Color3.fromRGB(220, 50, 50),
-    Malfoid = Color3.fromRGB(35, 190, 85),
-    ["Chun-Li"] = Color3.fromRGB(35, 120, 220),
-    Astolfo = Color3.fromRGB(255, 105, 180),
-    Tomoko = Color3.fromRGB(0, 0, 0),
-    YoRHa = Color3.fromRGB(255, 255, 255),
-}
-
--- Overrides de paleta completa (Tomoko, YoRHa)
-local MODEL_PALETTE_OVERRIDES = {
-    Tomoko = {
-        Background = Color3.fromRGB(0, 0, 0),
-        Secondary  = Color3.fromRGB(0, 0, 0),
-        Tertiary   = Color3.fromRGB(20, 20, 20),
-        Accent     = Color3.fromRGB(0, 0, 0),
-        Text       = Color3.fromRGB(190, 190, 190),
-        SubText    = Color3.fromRGB(140, 140, 140),
-        Stroke     = Color3.fromRGB(50, 50, 50),
-    },
-    YoRHa = {
-        Background = Color3.fromRGB(255, 255, 255),
-        Secondary  = Color3.fromRGB(255, 255, 255),
-        Tertiary   = Color3.fromRGB(230, 230, 230),
-        Accent     = Color3.fromRGB(255, 255, 255),
-        Text       = Color3.fromRGB(0, 0, 0),
-        SubText    = Color3.fromRGB(70, 70, 70),
-        Stroke     = Color3.fromRGB(0, 0, 0),
-    },
-}
-
-local MODEL_ORDER = { "Isonash", "Malfoid", "Chun-Li", "Astolfo", "Tomoko", "YoRHa" }
-
-local BASE_THEME = {
-    Background = Color3.fromRGB(25, 25, 30),
-    Secondary  = Color3.fromRGB(35, 35, 42),
-    Tertiary   = Color3.fromRGB(45, 45, 55),
-    Text       = Color3.fromRGB(240, 240, 245),
-    SubText    = Color3.fromRGB(160, 160, 170),
-    Stroke     = Color3.fromRGB(60, 60, 70),
-}
-
-local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
-local SELECTED_MODEL = "Isonash"
-
-if type(readfile) == "function" and type(isfile) == "function" then
-    local ok, savedModel = pcall(function()
-        if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
-    end)
-    if ok and savedModel and MODEL_ASSETS[savedModel] ~= nil then
-        SELECTED_MODEL = savedModel
-    end
-end
-
---==============================================
--- URL GITHUB -> RAW
+-- CONVERSÃO DE URL DO GITHUB -> RAW
 --==============================================
 local function toRawGithubUrl(url)
     if type(url) ~= "string" then return url end
@@ -172,160 +81,30 @@ local function toRawGithubUrl(url)
     return url
 end
 
---==============================================
--- UTILITÁRIOS DE ARQUIVO
---==============================================
-local function removeFile(path)
-    if type(delfile) == "function" and type(isfile) == "function" then
-        local ok, exists = pcall(isfile, path)
-        if ok and exists then
-            pcall(delfile, path)
+local function carregarIcone(url, fileName)
+    if type(url) ~= "string" or url == "" then return nil end
+    fileName = fileName or "ui_icon.png"
+    local fullPath = LIBRARY_FOLDER .. "/" .. fileName
+    local rawUrl = toRawGithubUrl(url)
+    local ok, resultado = pcall(function()
+        local dados = game:HttpGet(rawUrl)
+        if type(dados) ~= "string" or #dados == 0 then
+            error("Download vazio: " .. tostring(rawUrl))
         end
-    end
-end
-
-local function fileExists(path)
-    if type(isfile) ~= "function" then return false end
-    local ok, exists = pcall(isfile, path)
-    return ok and exists
-end
-
---==============================================
--- CACHE-BUSTING DE ASSETS
---==============================================
-local ASSET_STATE_FILE = LIBRARY_FOLDER .. "/model_asset_state.txt"
-local currentNonce = nil
-local currentDiskModel = nil
-
-local function makeNonce()
-    return tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
-end
-
-local function assetPath(kind, nonce)
-    local fileName = string.lower(kind) .. "_" .. nonce .. ".png"
-    return LIBRARY_FOLDER .. "/" .. fileName
-end
-
-local function readAssetState()
-    if type(readfile) ~= "function" or type(isfile) ~= "function" then
-        return nil, nil
-    end
-    local ok, content = pcall(function()
-        if isfile(ASSET_STATE_FILE) then return readfile(ASSET_STATE_FILE) end
+        if dados:sub(1, 1) == "<" then
+            error("Resposta não é uma imagem (HTML): " .. tostring(rawUrl))
+        end
+        ensureFolder()
+        writefile(fullPath, dados)
+        return getcustomasset(fullPath)
     end)
-    if not ok or type(content) ~= "string" or content == "" then
-        return nil, nil
-    end
-    local model, nonce = content:match("^([^|]+)|(.+)$")
-    return model, nonce
-end
-
-local function writeAssetState(model, nonce)
-    if type(writefile) ~= "function" then return end
-    ensureFolder()
-    pcall(writefile, ASSET_STATE_FILE, tostring(model) .. "|" .. tostring(nonce))
-end
-
-local function deleteAssetsForNonce(nonce)
-    if not nonce or nonce == "" then return end
-    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        removeFile(assetPath(kind, nonce))
-    end
-end
-
-local function hasAssetsOnDisk(model, nonce)
-    if not model or not nonce then return false end
-    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        if not fileExists(assetPath(kind, nonce)) then
-            return false
-        end
-    end
-    return true
-end
-
-local function readAssetsFromDisk(nonce)
-    if not nonce then return nil end
-    if type(getcustomasset) ~= "function" then return nil end
-    local out = {}
-    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        local path = assetPath(kind, nonce)
-        if not fileExists(path) then return nil end
-        local ok, asset = pcall(getcustomasset, path)
-        if not ok or not asset then return nil end
-        out[kind] = asset
-    end
-    return out
-end
-
-local function downloadAssetsForModel(model)
-    local assets = MODEL_ASSETS[model]
-    if not assets then return nil end
-
-    local nonce = makeNonce()
-    local result = { nonce = nonce }
-    local allOk = true
-
-    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        local url = assets[kind]
-        local path = assetPath(kind, nonce)
-
-        local ok, asset = pcall(function()
-            local dados = game:HttpGet(toRawGithubUrl(url))
-            if type(dados) ~= "string" or #dados == 0 then
-                error("Download vazio")
-            end
-            if dados:sub(1, 1) == "<" then
-                error("Não é imagem (HTML)")
-            end
-            ensureFolder()
-            writefile(path, dados)
-            return getcustomasset(path)
-        end)
-
-        if ok and asset then
-            result[kind] = asset
-        else
-            allOk = false
-        end
-    end
-
-    if not allOk then
-        deleteAssetsForNonce(nonce)
-        return nil
-    end
-
-    writeAssetState(model, nonce)
-    return result
-end
-
---==============================================
--- CARGA INICIAL DOS ASSETS
---==============================================
-local function loadInitialAssets()
-    local savedModel, savedNonce = readAssetState()
-    currentDiskModel = savedModel
-    currentNonce = savedNonce
-
-    if savedModel == SELECTED_MODEL and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
-        local fromDisk = readAssetsFromDisk(savedNonce)
-        if fromDisk then
-            return fromDisk
-        end
-    end
-
-    local downloaded = downloadAssetsForModel(SELECTED_MODEL)
-    if downloaded then
-        currentNonce = downloaded.nonce
-        currentDiskModel = SELECTED_MODEL
-        return downloaded
-    end
+    if ok and resultado then return resultado end
     return nil
 end
 
-local initialAssets = loadInitialAssets()
-DEFAULT_CONFIG.IconImage = initialAssets and initialAssets.Icon or nil
-DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or nil
-DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
+DEFAULT_CONFIG.IconImage = carregarIcone(DEFAULT_CONFIG.IconImage, "ui_icon.png")
+DEFAULT_CONFIG.BackgroundImage = carregarIcone(DEFAULT_CONFIG.BackgroundImage, "ui_background.png")
+DEFAULT_CONFIG.OrbitImage = carregarIcone(DEFAULT_CONFIG.OrbitImage, "ui_orbit.png")
 
 --==============================================
 -- UTILITÁRIOS
@@ -380,7 +159,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSISTÊNCIA DE CONFIGURAÇÃO
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -495,17 +274,6 @@ local function Build(userConfig)
         RuntimeConfig[key] = value
     end
 
-    local function applyInitialTheme()
-        local override = MODEL_PALETTE_OVERRIDES[SELECTED_MODEL]
-        if override then
-            for k, v in pairs(override) do THEME[k] = v end
-        else
-            for k, v in pairs(BASE_THEME) do THEME[k] = v end
-            THEME.Accent = MODEL_ACCENT[SELECTED_MODEL] or MODEL_ACCENT.Isonash
-        end
-    end
-    applyInitialTheme()
-
     local ScreenGui = new("ScreenGui", {
         Name = CONFIG.ScriptName,
         ResetOnSpawn = false,
@@ -544,7 +312,7 @@ local function Build(userConfig)
         Position = UDim2.fromScale(0, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Image = CONFIG.IconImage or "",
+        Image = CONFIG.IconImage,
         ImageColor3 = Color3.fromRGB(255, 255, 255),
         ImageTransparency = 0,
         ScaleType = Enum.ScaleType.Fit,
@@ -555,8 +323,7 @@ local function Build(userConfig)
     -- ORBE
     --==============================================
     local OrbitController = nil
-    local OrbitImageLabel = nil
-    if CONFIG.OrbitEnabled ~= false then
+    if CONFIG.OrbitImage and CONFIG.OrbitEnabled ~= false then
         local radius = tonumber(CONFIG.OrbitRadius) or 60
         local orbitOffsetX = tonumber(CONFIG.OrbitOffsetX) or 0
         local iconSize = tonumber(CONFIG.OrbitIconSize) or 69
@@ -583,13 +350,12 @@ local function Build(userConfig)
             Position = UDim2.new(0.5, 0, 0.5, -radius),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            Image = CONFIG.OrbitImage or "",
+            Image = CONFIG.OrbitImage,
             ImageColor3 = Color3.fromRGB(255, 255, 255),
             ImageTransparency = 0,
             ScaleType = Enum.ScaleType.Fit,
             ZIndex = 103,
         })
-        OrbitImageLabel = orbitIcon
 
         local function syncOrbit()
             orbitPivot.Position = ToggleButton.Position
@@ -601,6 +367,7 @@ local function Build(userConfig)
         local connection
         local lastAppliedAngle = -1
 
+        -- Calcula em coordenadas LOCAIS (pré-escala).
         local function updateIconPosition()
             local pivotW = orbitPivot.Size.X.Offset
             local pivotH = orbitPivot.Size.Y.Offset
@@ -658,10 +425,8 @@ local function Build(userConfig)
         ZIndex = 5,
     })
 
-    local MainOutline = stroke(Main, THEME.Stroke, 2)
-
     --==============================================
-    -- ESCALA
+    -- ESCALA PROPORCIONAL À TELA
     --==============================================
     local MainScale = new("UIScale", { Parent = Main, Scale = 1 })
 
@@ -702,55 +467,7 @@ local function Build(userConfig)
     ScreenGui:GetPropertyChangedSignal("AbsoluteSize")
         :Connect(updateLibraryScale)
 
-    corner(Main, 14)
-
-    --==============================================
-    -- REGISTRO DE CORES
-    --==============================================
-    local ColorRegistry = {}
-    local function regColor(instance, property, themeKey)
-        table.insert(ColorRegistry, {
-            instance = instance,
-            property = property,
-            themeKey = themeKey,
-        })
-    end
-
-    local StateRegistry = {}
-    local function regState(instance, property, stateFn)
-        table.insert(StateRegistry, {
-            instance = instance,
-            property = property,
-            stateFn = stateFn,
-        })
-    end
-
-    -- Registra o fundo principal para atualizar ao trocar de modelo
-    regColor(Main, "BackgroundColor3", "Background")
-
-    local function applyThemeColors()
-        for _, entry in ipairs(ColorRegistry) do
-            local inst = entry.instance
-            if inst and inst.Parent then
-                local color = THEME[entry.themeKey]
-                if color then
-                    pcall(function() inst[entry.property] = color end)
-                end
-            end
-        end
-        for _, entry in ipairs(StateRegistry) do
-            local inst = entry.instance
-            if inst and inst.Parent then
-                local ok, c = pcall(entry.stateFn)
-                if ok and c then
-                    pcall(function() inst[entry.property] = c end)
-                end
-            end
-        end
-        if MainOutline then
-            MainOutline.Color = THEME.Stroke
-        end
-    end
+    corner(Main, 14); stroke(Main, THEME.Stroke, 1)
 
     --==============================================
     -- TOPBAR
@@ -762,9 +479,8 @@ local function Build(userConfig)
         BorderSizePixel = 0,
     })
     corner(Topbar, 14)
-    regColor(Topbar, "BackgroundColor3", "Secondary")
 
-    local titleLbl = new("TextLabel", {
+    new("TextLabel", {
         Parent = Topbar,
         BackgroundTransparency = 1,
         Size = UDim2.new(1, -120, 1, 0),
@@ -775,7 +491,6 @@ local function Build(userConfig)
         TextSize = 20,
         TextXAlignment = Enum.TextXAlignment.Left,
     })
-    regColor(titleLbl, "TextColor3", "Text")
 
     local function makeTopButton(text, xOffset, size)
         local btn = new("TextButton", {
@@ -789,208 +504,20 @@ local function Build(userConfig)
             TextColor3 = THEME.Text,
             TextSize = size or 20,
             AutoButtonColor = false,
-            ZIndex = 15,
         })
         corner(btn, 8)
-
-        local hovering = false
-        local pressed = false
-
         btn.MouseEnter:Connect(function()
-            hovering = true
             tween(btn, 0.15, { BackgroundColor3 = THEME.Accent })
         end)
         btn.MouseLeave:Connect(function()
-            hovering = false
-            if not pressed then
-                tween(btn, 0.15, { BackgroundColor3 = THEME.Tertiary })
-            end
+            tween(btn, 0.15, { BackgroundColor3 = THEME.Tertiary })
         end)
-        btn.MouseButton1Down:Connect(function()
-            pressed = true
-            tween(btn, 0.08, { BackgroundColor3 = THEME.Accent })
-        end)
-        btn.MouseButton1Up:Connect(function()
-            pressed = false
-            tween(btn, 0.08, {
-                BackgroundColor3 = hovering and THEME.Accent or THEME.Tertiary
-            })
-        end)
-
-        regState(btn, "BackgroundColor3", function()
-            if hovering or pressed then
-                return THEME.Accent
-            else
-                return THEME.Tertiary
-            end
-        end)
-        regColor(btn, "TextColor3", "Text")
-
         return btn
     end
 
-    local CloseBtn    = makeTopButton("\u{2715}", -46, 20)
-    local SettingsBtn = makeTopButton("\u{2699}", -90, 22)
-    local SearchBtn   = makeTopButton("\u{1F50D}", -134, 20)
-    local ModelBtn    = makeTopButton("\u{1F3A8}", -178, 18)
-    ModelBtn.ZIndex = 20
-
-    local ModelDropdown = new("Frame", {
-        Parent = Main,
-        Size = UDim2.fromOffset(142, 0),
-        Position = UDim2.new(1, -190, 0, 46),
-        BackgroundColor3 = THEME.Background,
-        BorderSizePixel = 0,
-        Visible = false,
-        ClipsDescendants = true,
-        ZIndex = 30,
-    })
-    corner(ModelDropdown, 8)
-    local ModelDropdownStroke = stroke(ModelDropdown, THEME.Stroke, 1)
-    padding(ModelDropdown, 6)
-    regColor(ModelDropdown, "BackgroundColor3", "Background")
-    regColor(ModelDropdownStroke, "Color", "Stroke")
-    new("UIListLayout", {
-        Parent = ModelDropdown,
-        Padding = UDim.new(0, 4),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-    })
-
-    local currentModel = SELECTED_MODEL
-    local modelItems = {}
-    local BackgroundImageLabel = nil
-
-    local function persistModel(model)
-        if type(writefile) == "function" then
-            ensureFolder()
-            pcall(writefile, MODEL_FILE, model)
-        end
-    end
-
-    --==============================================
-    -- APLICA ASSETS NA UI
-    --==============================================
-    local function applyAssetsToUI(assets)
-        if not assets then return end
-        if assets.Icon then
-            ToggleIcon.Image = assets.Icon
-            CONFIG.IconImage = assets.Icon
-        end
-        if assets.Background and BackgroundImageLabel then
-            BackgroundImageLabel.Image = assets.Background
-            CONFIG.BackgroundImage = assets.Background
-        end
-        if assets.Orbit and OrbitImageLabel then
-            OrbitImageLabel.Image = assets.Orbit
-            CONFIG.OrbitImage = assets.Orbit
-        end
-    end
-
-    local function applyModel(model)
-        if MODEL_ASSETS[model] == nil then return end
-
-        currentModel = model
-        SELECTED_MODEL = model
-        persistModel(model)
-
-        local savedModel, savedNonce = readAssetState()
-        local assets = nil
-
-        if savedModel == model and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
-            assets = readAssetsFromDisk(savedNonce)
-            if assets then
-                currentNonce = savedNonce
-                currentDiskModel = savedModel
-            end
-        end
-
-        if not assets then
-            local downloaded = downloadAssetsForModel(model)
-            if downloaded then
-                local oldNonce = currentNonce
-                if oldNonce and oldNonce ~= downloaded.nonce then
-                    task.spawn(function()
-                        deleteAssetsForNonce(oldNonce)
-                    end)
-                end
-                currentNonce = downloaded.nonce
-                currentDiskModel = model
-                assets = downloaded
-            end
-        end
-
-        applyAssetsToUI(assets)
-
-        if not assets then
-            task.delay(1.5, function()
-                if currentModel == model then
-                    local retry = downloadAssetsForModel(model)
-                    if retry then
-                        local oldNonce = currentNonce
-                        if oldNonce and oldNonce ~= retry.nonce then
-                            task.spawn(function()
-                                deleteAssetsForNonce(oldNonce)
-                            end)
-                        end
-                        currentNonce = retry.nonce
-                        currentDiskModel = model
-                        applyAssetsToUI(retry)
-                    end
-                end
-            end)
-        end
-
-        -- Paleta
-        local override = MODEL_PALETTE_OVERRIDES[model]
-        if override then
-            for k, v in pairs(override) do THEME[k] = v end
-        else
-            for k, v in pairs(BASE_THEME) do THEME[k] = v end
-            THEME.Accent = MODEL_ACCENT[model] or MODEL_ACCENT.Isonash
-        end
-
-        applyThemeColors()
-
-        for _, item in ipairs(modelItems) do
-            item.BackgroundTransparency = (item.Name == model) and 0 or 1
-        end
-    end
-
-    for _, modelName in ipairs(MODEL_ORDER) do
-        local item = new("TextButton", {
-            Parent = ModelDropdown,
-            Name = modelName,
-            Size = UDim2.new(1, 0, 0, 34),
-            BackgroundColor3 = THEME.Secondary,
-            BackgroundTransparency = modelName == currentModel and 0 or 1,
-            BorderSizePixel = 0,
-            Font = CONFIG.Font,
-            Text = "  " .. modelName,
-            TextColor3 = THEME.Text,
-            TextSize = 16,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            AutoButtonColor = false,
-            ZIndex = 31,
-        })
-        corner(item, 6)
-        regColor(item, "BackgroundColor3", "Secondary")
-        regColor(item, "TextColor3", "Text")
-        table.insert(modelItems, item)
-        item.MouseButton1Click:Connect(function()
-            applyModel(modelName)
-            ModelDropdown.Visible = false
-            tween(ModelDropdown, 0.15, {Size = UDim2.fromOffset(142, 0)})
-        end)
-    end
-
-    ModelBtn.MouseButton1Click:Connect(function()
-        local opening = not ModelDropdown.Visible
-        ModelDropdown.Visible = opening
-        local height = #MODEL_ORDER * 38 + 8
-        tween(ModelDropdown, 0.18, {
-            Size = UDim2.fromOffset(142, opening and height or 0)
-        })
-    end)
+    local CloseBtn    = makeTopButton("✕", -46, 20)
+    local SettingsBtn = makeTopButton("⚙", -90, 22)
+    local SearchBtn   = makeTopButton("🔍", -134, 20)
 
     --==============================================
     -- PAINEL DE PESQUISA
@@ -1006,7 +533,6 @@ local function Build(userConfig)
         ZIndex = 8,
     })
     corner(SearchPanel, 0)
-    regColor(SearchPanel, "BackgroundColor3", "Secondary")
 
     local SearchBox = new("TextBox", {
         Parent = SearchPanel,
@@ -1025,9 +551,6 @@ local function Build(userConfig)
         ZIndex = 9,
     })
     corner(SearchBox, 8); padding(SearchBox, 9)
-    regColor(SearchBox, "BackgroundColor3", "Tertiary")
-    regColor(SearchBox, "TextColor3", "Text")
-    regColor(SearchBox, "PlaceholderColor3", "SubText")
 
     local SearchClose = new("TextButton", {
         Parent = SearchPanel,
@@ -1036,13 +559,12 @@ local function Build(userConfig)
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Font = CONFIG.FontBold,
-        Text = "\u{2715}",
+        Text = "✕",
         TextColor3 = THEME.SubText,
         TextSize = 19,
         AutoButtonColor = false,
         ZIndex = 9,
     })
-    regColor(SearchClose, "TextColor3", "SubText")
 
     --==============================================
     -- SIDEBAR / CONTAINER
@@ -1060,8 +582,6 @@ local function Build(userConfig)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
     })
     padding(Sidebar, 9)
-    regColor(Sidebar, "BackgroundColor3", "Secondary")
-    regColor(Sidebar, "ScrollBarImageColor3", "Accent")
     new("UIListLayout", { Parent = Sidebar, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 
     local Container = new("Frame", {
@@ -1073,7 +593,7 @@ local function Build(userConfig)
     })
 
     if CONFIG.BackgroundImage then
-        BackgroundImageLabel = new("ImageLabel", {
+        new("ImageLabel", {
             Parent = Container,
             Size = UDim2.fromOffset(750, 450),
             Position = UDim2.new(0.5, 0, 0, 0),
@@ -1086,12 +606,6 @@ local function Build(userConfig)
             Active = false,
         })
     end
-
-    task.defer(function()
-        if currentModel ~= "Isonash" then
-            applyModel(currentModel)
-        end
-    end)
 
     --==============================================
     -- TOGGLE VISIBILIDADE
@@ -1114,7 +628,7 @@ local function Build(userConfig)
     CloseBtn.MouseButton1Click:Connect(toggleUI)
 
     --==============================================
-    -- DRAG
+    -- DRAG DO BOTÃO E DA JANELA
     --==============================================
     do
         local pressPos, dragging = nil, false
@@ -1253,8 +767,6 @@ local function Build(userConfig)
     -- CRIAÇÃO DE ABAS
     --==============================================
     local function CreateTab(name)
-        local isActive = false
-
         local button = new("TextButton", {
             Parent = Sidebar,
             Size = UDim2.new(1, 0, 0, 42),
@@ -1270,13 +782,6 @@ local function Build(userConfig)
         })
         corner(button, 8)
 
-        regState(button, "BackgroundColor3", function()
-            return THEME.Tertiary
-        end)
-        regState(button, "TextColor3", function()
-            return isActive and THEME.Text or THEME.SubText
-        end)
-
         local page = new("ScrollingFrame", {
             Parent = Container,
             Size = UDim2.fromScale(1, 1),
@@ -1290,47 +795,36 @@ local function Build(userConfig)
             Visible = false,
         })
         padding(page, 15)
-        regColor(page, "ScrollBarImageColor3", "Accent")
         new("UIListLayout", { Parent = page, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder })
 
         button.MouseButton1Click:Connect(function()
             for _, t in ipairs(Tabs) do
-                t.isActive = false
                 t.page.Visible = false
-                tween(t.button, 0.15, {
-                    BackgroundTransparency = 1,
-                    TextColor3 = THEME.SubText,
-                })
+                tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
             end
-            isActive = true
             page.Visible = true
-            tween(button, 0.15, {
-                BackgroundTransparency = 0,
-                TextColor3 = THEME.Text,
-            })
+            tween(button, 0.15, { BackgroundTransparency = 0, TextColor3 = THEME.Text })
             if SearchOpen and SearchBox.Text ~= "" then applySearchFilter(SearchBox.Text) end
         end)
 
         if #Tabs == 0 then
-            isActive = true
             page.Visible = true
             button.BackgroundTransparency = 0
             button.TextColor3 = THEME.Text
         end
 
-        table.insert(Tabs, { button = button, page = page, isActive = isActive })
+        table.insert(Tabs, { button = button, page = page })
 
         local API = {}
 
         function API.AddSection(title)
             local section = new("Frame", { Parent = page, Size = UDim2.new(1, 0, 0, 33), BackgroundTransparency = 1 })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = section, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
                 Font = CONFIG.FontBold, Text = string.upper(title),
                 TextColor3 = THEME.Accent, TextSize = 16,
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Accent")
         end
 
         function API.AddChannel(title)
@@ -1339,20 +833,17 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8)
-            regColor(frame, "BackgroundColor3", "Secondary")
-            local bar = new("Frame", {
+            new("Frame", {
                 Parent = frame, Size = UDim2.new(0, 4, 1, -15),
                 Position = UDim2.new(0, 9, 0, 7),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
             })
-            regColor(bar, "BackgroundColor3", "Accent")
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, -30, 1, 0), Position = UDim2.fromOffset(24, 0),
                 Font = CONFIG.FontBold, Text = title, TextColor3 = THEME.Text,
                 TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
         end
 
         function API.AddParagraph(title, desc)
@@ -1362,23 +853,20 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 15)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
             if title and title ~= "" then
-                local t = new("TextLabel", {
+                new("TextLabel", {
                     Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24),
                     Font = CONFIG.FontBold, Text = title, TextColor3 = THEME.Text,
                     TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left,
                 })
-                regColor(t, "TextColor3", "Text")
             end
-            local d = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
                 Font = CONFIG.Font, Text = desc or "", TextColor3 = THEME.SubText,
                 TextSize = 18, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(d, "TextColor3", "SubText")
         end
 
         function API.AddButton(text, callback)
@@ -1386,20 +874,10 @@ local function Build(userConfig)
                 Parent = page, Size = UDim2.new(1, 0, 0, 45),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
                 Font = CONFIG.FontBold, Text = text,
-                TextColor3 = THEME.Text, TextSize = 19,
+                TextColor3 = Color3.new(1, 1, 1), TextSize = 19,
                 AutoButtonColor = false,
             })
             corner(btn, 8)
-            regColor(btn, "BackgroundColor3", "Accent")
-            regState(btn, "TextColor3", function()
-                local accent = THEME.Accent
-                local lum = 0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B
-                if lum > 0.5 then
-                    return THEME.Text
-                else
-                    return Color3.new(1, 1, 1)
-                end
-            end)
             btn.MouseEnter:Connect(function()
                 tween(btn, 0.15, { BackgroundColor3 = THEME.Accent:Lerp(Color3.new(1,1,1), 0.15) })
             end)
@@ -1423,15 +901,13 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1,
                 Size = UDim2.new(1, -90, 1, 0),
                 Font = CONFIG.Font, Text = text, TextColor3 = THEME.Text,
                 TextSize = 19,
                 TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
             local switch = new("TextButton", {
                 Parent = frame, Size = UDim2.fromOffset(60, 30),
                 Position = UDim2.new(1, -60, 0.5, -15),
@@ -1439,9 +915,6 @@ local function Build(userConfig)
                 BorderSizePixel = 0, Text = "", AutoButtonColor = false,
             })
             corner(switch, 15)
-            regState(switch, "BackgroundColor3", function()
-                return state and THEME.Accent or THEME.Tertiary
-            end)
             local knob = new("Frame", {
                 Parent = switch, Size = UDim2.fromOffset(21, 21),
                 Position = state and UDim2.new(1, -25, 0.5, -10) or UDim2.fromOffset(5, 5),
@@ -1489,14 +962,12 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 21),
                 Font = CONFIG.FontBold, Text = text, TextColor3 = THEME.Text,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
             local configKey = "Input_" .. tostring(text)
             local box = new("TextBox", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 39),
@@ -1507,9 +978,6 @@ local function Build(userConfig)
                 TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false,
             })
             corner(box, 8); padding(box, 9)
-            regColor(box, "BackgroundColor3", "Tertiary")
-            regColor(box, "TextColor3", "Text")
-            regColor(box, "PlaceholderColor3", "SubText")
 
             RuntimeConfig[configKey] = box.Text
             ControlRegistry[configKey] = function(newValue)
@@ -1536,34 +1004,29 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Secondary, BorderSizePixel = 0,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder })
             local header = new("Frame", { Parent = frame, Size = UDim2.new(1, 0, 0, 21), BackgroundTransparency = 1 })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = header, BackgroundTransparency = 1, Size = UDim2.new(0.6, 0, 1, 0),
                 Font = CONFIG.FontBold, Text = text, TextColor3 = THEME.Text,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
             })
-            regColor(lbl, "TextColor3", "Text")
             local valueLbl = new("TextLabel", {
                 Parent = header, BackgroundTransparency = 1, Size = UDim2.new(0.4, 0, 1, 0),
                 Position = UDim2.new(0.6, 0, 0, 0), Font = CONFIG.Font,
                 Text = tostring(value), TextColor3 = THEME.Accent,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right,
             })
-            regColor(valueLbl, "TextColor3", "Accent")
             local bar = new("Frame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 12),
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
             })
             corner(bar, 6)
-            regColor(bar, "BackgroundColor3", "Tertiary")
             local fill = new("Frame", {
                 Parent = bar, Size = UDim2.new((value - min) / (max - min), 0, 1, 0),
                 BackgroundColor3 = THEME.Accent, BorderSizePixel = 0,
             })
             corner(fill, 6)
-            regColor(fill, "BackgroundColor3", "Accent")
 
             RuntimeConfig[configKey] = value
             ControlRegistry[configKey] = function(newValue)
@@ -1617,14 +1080,12 @@ local function Build(userConfig)
                 ClipsDescendants = false, ZIndex = 2,
             })
             corner(frame, 8); padding(frame, 12)
-            regColor(frame, "BackgroundColor3", "Secondary")
             new("UIListLayout", { Parent = frame, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
-            local lbl = new("TextLabel", {
+            new("TextLabel", {
                 Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 21),
                 Font = CONFIG.FontBold, Text = text, TextColor3 = THEME.Text,
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2,
             })
-            regColor(lbl, "TextColor3", "Text")
             local selector = new("TextButton", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 39),
                 BackgroundColor3 = THEME.Tertiary, BorderSizePixel = 0,
@@ -1634,8 +1095,6 @@ local function Build(userConfig)
                 AutoButtonColor = false, ZIndex = 2,
             })
             corner(selector, 8)
-            regColor(selector, "BackgroundColor3", "Tertiary")
-            regColor(selector, "TextColor3", "Text")
 
             RuntimeConfig[configKey] = selected
             ControlRegistry[configKey] = function(newValue)
@@ -1644,13 +1103,12 @@ local function Build(userConfig)
                 if callback then callback(selected) end
             end
 
-            local arrow = new("TextLabel", {
+            new("TextLabel", {
                 Parent = selector, BackgroundTransparency = 1,
                 Size = UDim2.fromOffset(30, 39), Position = UDim2.new(1, -36, 0, 0),
-                Font = CONFIG.FontBold, Text = "\u{25BC}",
+                Font = CONFIG.FontBold, Text = "▼",
                 TextColor3 = THEME.Accent, TextSize = 15,
             })
-            regColor(arrow, "TextColor3", "Accent")
             local list = new("Frame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 1, 6),
@@ -1658,7 +1116,6 @@ local function Build(userConfig)
                 Visible = false, ZIndex = 10, ClipsDescendants = true,
             })
             corner(list, 8); stroke(list, THEME.Stroke); padding(list, 6)
-            regColor(list, "BackgroundColor3", "Background")
             new("UIListLayout", { Parent = list, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
             for _, opt in ipairs(options) do
                 local item = new("TextButton", {
@@ -1671,8 +1128,6 @@ local function Build(userConfig)
                     AutoButtonColor = false, ZIndex = 11,
                 })
                 corner(item, 6)
-                regColor(item, "BackgroundColor3", "Secondary")
-                regColor(item, "TextColor3", "Text")
                 item.MouseEnter:Connect(function()
                     tween(item, 0.1, { BackgroundTransparency = 0 })
                 end)
@@ -1731,9 +1186,8 @@ local function Build(userConfig)
         ZIndex = 20,
     })
     corner(ProfileSelectorFrame, 8); padding(ProfileSelectorFrame, 12)
-    regColor(ProfileSelectorFrame, "BackgroundColor3", "Secondary")
 
-    local cfgLbl = new("TextLabel", {
+    new("TextLabel", {
         Parent = ProfileSelectorFrame,
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 21),
@@ -1744,7 +1198,6 @@ local function Build(userConfig)
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 21,
     })
-    regColor(cfgLbl, "TextColor3", "Text")
 
     local ProfileSelector = new("TextButton", {
         Parent = ProfileSelectorFrame,
@@ -1761,8 +1214,6 @@ local function Build(userConfig)
         ZIndex = 21,
     })
     corner(ProfileSelector, 8)
-    regColor(ProfileSelector, "BackgroundColor3", "Tertiary")
-    regColor(ProfileSelector, "TextColor3", "Text")
 
     local ProfileList = new("Frame", {
         Parent = ProfileSelectorFrame,
@@ -1775,7 +1226,6 @@ local function Build(userConfig)
         ClipsDescendants = true,
     })
     corner(ProfileList, 8); stroke(ProfileList, THEME.Stroke); padding(ProfileList, 6)
-    regColor(ProfileList, "BackgroundColor3", "Background")
     new("UIListLayout", {
         Parent = ProfileList,
         Padding = UDim.new(0, 3),
@@ -1805,8 +1255,6 @@ local function Build(userConfig)
                 ZIndex = 31,
             })
             corner(item, 6)
-            regColor(item, "BackgroundColor3", "Secondary")
-            regColor(item, "TextColor3", "Text")
             item.MouseButton1Click:Connect(function()
                 selectedProfile = name
                 ProfileSelector.Text = "  " .. name
@@ -1899,11 +1347,9 @@ local function Build(userConfig)
 
     SettingsBtn.MouseButton1Click:Connect(function()
         for _, t in ipairs(Tabs) do
-            t.isActive = false
             t.page.Visible = false
             tween(t.button, 0.15, { BackgroundTransparency = 1, TextColor3 = THEME.SubText })
         end
-        SettingsTab.isActive = true
         SettingsTab.page.Visible = true
         if SearchOpen and SearchBox.Text ~= "" then applySearchFilter(SearchBox.Text) end
     end)
