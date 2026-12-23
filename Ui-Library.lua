@@ -116,7 +116,7 @@ local MODEL_PALETTE_OVERRIDES = {
         Accent     = Color3.fromRGB(0, 0, 0),
         Text       = Color3.fromRGB(190, 190, 190),
         SubText    = Color3.fromRGB(140, 140, 140),
-        Stroke     = Color3.fromRGB(50, 50, 50),
+        Stroke     = Color3.fromRGB(0, 0, 0),
     },
     YoRHa = {
         Background = Color3.fromRGB(255, 255, 255),
