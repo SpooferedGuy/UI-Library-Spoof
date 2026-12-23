@@ -97,7 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "s? accent")
+-- Accent por modelo (usado pelos modelos "só accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -173,7 +173,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILIT?RIOS DE ARQUIVO
+-- UTILITÁRIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -275,7 +275,7 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("N?o ? imagem (HTML)")
+                error("Não é imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
@@ -328,7 +328,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILIT?RIOS
+-- UTILITÁRIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -380,7 +380,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSIST?NCIA DE CONFIG
+-- PERSISTÊNCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -502,6 +502,7 @@ local function Build(userConfig)
         else
             for k, v in pairs(BASE_THEME) do THEME[k] = v end
             THEME.Accent = MODEL_ACCENT[SELECTED_MODEL] or MODEL_ACCENT.Isonash
+            THEME.Stroke = THEME.Accent
         end
     end
     applyInitialTheme()
@@ -516,7 +517,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOT?O FLUTUANTE
+    -- BOTÃO FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -725,7 +726,6 @@ local function Build(userConfig)
         })
     end
 
-    -- Registra fundo principal E outline principal (todos via registro, sem update manual)
     regColor(Main, "BackgroundColor3", "Background")
     regColor(MainOutline, "Color", "Stroke")
 
@@ -945,6 +945,7 @@ local function Build(userConfig)
         else
             for k, v in pairs(BASE_THEME) do THEME[k] = v end
             THEME.Accent = MODEL_ACCENT[model] or MODEL_ACCENT.Isonash
+            THEME.Stroke = THEME.Accent
         end
 
         applyThemeColors()
@@ -1248,7 +1249,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIA??O DE ABAS
+    -- CRIAÇÃO DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1715,7 +1716,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURA??ES / PERFIS
+    -- ABA DE CONFIGURAÇÕES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
