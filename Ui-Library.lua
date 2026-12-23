@@ -97,7 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "só accent")
+-- Accent por modelo (usado pelos modelos "s? accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -173,7 +173,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILITÁRIOS DE ARQUIVO
+-- UTILIT?RIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -275,7 +275,7 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("Não é imagem (HTML)")
+                error("N?o ? imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
@@ -328,7 +328,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILITÁRIOS
+-- UTILIT?RIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -380,7 +380,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSIST?NCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -516,7 +516,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE
+    -- BOT?O FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -725,8 +725,9 @@ local function Build(userConfig)
         })
     end
 
-    -- Registra o fundo principal para atualizar ao trocar de modelo
+    -- Registra fundo principal E outline principal (todos via registro, sem update manual)
     regColor(Main, "BackgroundColor3", "Background")
+    regColor(MainOutline, "Color", "Stroke")
 
     local function applyThemeColors()
         for _, entry in ipairs(ColorRegistry) do
@@ -746,9 +747,6 @@ local function Build(userConfig)
                     pcall(function() inst[entry.property] = c end)
                 end
             end
-        end
-        if MainOutline then
-            MainOutline.Color = THEME.Stroke
         end
     end
 
@@ -1250,7 +1248,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIA??O DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1657,8 +1655,11 @@ local function Build(userConfig)
                 BackgroundColor3 = THEME.Background, BorderSizePixel = 0,
                 Visible = false, ZIndex = 10, ClipsDescendants = true,
             })
-            corner(list, 8); stroke(list, THEME.Stroke); padding(list, 6)
+            corner(list, 8)
+            local listStroke = stroke(list, THEME.Stroke)
+            padding(list, 6)
             regColor(list, "BackgroundColor3", "Background")
+            regColor(listStroke, "Color", "Stroke")
             new("UIListLayout", { Parent = list, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
             for _, opt in ipairs(options) do
                 local item = new("TextButton", {
@@ -1714,7 +1715,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURA??ES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
@@ -1774,8 +1775,11 @@ local function Build(userConfig)
         ZIndex = 30,
         ClipsDescendants = true,
     })
-    corner(ProfileList, 8); stroke(ProfileList, THEME.Stroke); padding(ProfileList, 6)
+    corner(ProfileList, 8)
+    local profileListStroke = stroke(ProfileList, THEME.Stroke)
+    padding(ProfileList, 6)
     regColor(ProfileList, "BackgroundColor3", "Background")
+    regColor(profileListStroke, "Color", "Stroke")
     new("UIListLayout", {
         Parent = ProfileList,
         Padding = UDim.new(0, 3),
