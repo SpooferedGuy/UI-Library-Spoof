@@ -97,7 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "só accent")
+-- Accent por modelo (usado pelos modelos "s? accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -140,15 +140,43 @@ local BASE_THEME = {
     Stroke     = Color3.fromRGB(60, 60, 70),
 }
 
+--==============================================
+-- [FIX] PERSIST?NCIA ROBUSTA DO MODELO SELECIONADO
+--==============================================
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
 
-if type(readfile) == "function" and type(isfile) == "function" then
-    local ok, savedModel = pcall(function()
-        if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
-    end)
-    if ok and savedModel and MODEL_ASSETS[savedModel] ~= nil then
-        SELECTED_MODEL = savedModel
+-- [FIX] Fun??o ?nica para persistir o modelo (usada em v?rios lugares)
+local function persistSelectedModel(model)
+    if type(writefile) ~= "function" then return false end
+    ensureFolder()
+    local ok = pcall(writefile, MODEL_FILE, tostring(model))
+    return ok
+end
+
+-- [FIX] L? o modelo salvo; se o arquivo n?o existir/corromper/inv?lido,
+-- recria com o default para o problema n?o persistir.
+do
+    local loaded = nil
+    if type(readfile) == "function" and type(isfile) == "function" then
+        local ok, savedModel = pcall(function()
+            if isfile(MODEL_FILE) then return readfile(MODEL_FILE) end
+        end)
+        if ok and type(savedModel) == "string" then
+            savedModel = savedModel:gsub("^%s+", ""):gsub("%s+$", "")
+            if MODEL_ASSETS[savedModel] ~= nil then
+                loaded = savedModel
+            end
+        end
+    end
+
+    if loaded then
+        SELECTED_MODEL = loaded
+        -- [FIX] Se o arquivo existia mas estava com lixo, normaliza
+    else
+        SELECTED_MODEL = "Isonash"
+        -- [FIX] Cria o arquivo j? na inicializa??o
+        persistSelectedModel(SELECTED_MODEL)
     end
 end
 
@@ -173,7 +201,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILITÁRIOS DE ARQUIVO
+-- UTILIT?RIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -217,6 +245,9 @@ local function readAssetState()
         return nil, nil
     end
     local model, nonce = content:match("^([^|]+)|(.+)$")
+    if not model or not nonce then return nil, nil end
+    model = model:gsub("^%s+", ""):gsub("%s+$", "")
+    nonce = nonce:gsub("^%s+", ""):gsub("%s+$", "")
     return model, nonce
 end
 
@@ -275,7 +306,7 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("Não é imagem (HTML)")
+                error("N?o ? imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
@@ -299,26 +330,52 @@ local function downloadAssetsForModel(model)
 end
 
 --==============================================
--- CARGA INICIAL DOS ASSETS
+-- [FIX] CARGA INICIAL DOS ASSETS COM RETRY
 --==============================================
 local function loadInitialAssets()
     local savedModel, savedNonce = readAssetState()
     currentDiskModel = savedModel
     currentNonce = savedNonce
 
+    -- 1) Tenta usar assets do disco se existirem e estiverem ?ntegros
     if savedModel == SELECTED_MODEL and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
         local fromDisk = readAssetsFromDisk(savedNonce)
         if fromDisk then
             return fromDisk
         end
+        -- [FIX] Assets no disco est?o corrompidos -> remove e rebaixa
+        deleteAssetsForNonce(savedNonce)
+        currentNonce = nil
     end
 
+    -- 2) Baixa do GitHub
     local downloaded = downloadAssetsForModel(SELECTED_MODEL)
     if downloaded then
         currentNonce = downloaded.nonce
         currentDiskModel = SELECTED_MODEL
+        -- [FIX] Garante que o MODEL_FILE existe mesmo se o usu?rio nunca trocou de modelo
+        persistSelectedModel(SELECTED_MODEL)
         return downloaded
     end
+
+    -- 3) [FIX] Falhou: agenda retry em background (n?o deixa a UI sem imagem)
+    task.spawn(function()
+        for attempt = 1, 5 do
+            task.wait(2 * attempt)
+            local retry = downloadAssetsForModel(SELECTED_MODEL)
+            if retry then
+                currentNonce = retry.nonce
+                currentDiskModel = SELECTED_MODEL
+                persistSelectedModel(SELECTED_MODEL)
+                -- [FIX] Aplica na UI j? constru?da, se existir
+                if _G.__SPOOF_UI_APPLY_ASSETS then
+                    pcall(_G.__SPOOF_UI_APPLY_ASSETS, retry)
+                end
+                return
+            end
+        end
+    end)
+
     return nil
 end
 
@@ -328,7 +385,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILITÁRIOS
+-- UTILIT?RIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -380,7 +437,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSIST?NCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -517,7 +574,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE
+    -- BOT?O FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -539,11 +596,14 @@ local function Build(userConfig)
     local OrbitScale
     local ToggleScale = new("UIScale", { Parent = ToggleButton, Scale = 1 })
 
+    -- [FIX] Fallback visual: se n?o houver IconImage, mostra fundo colorido
+    -- para o bot?o n?o ficar invis?vel/clic?vel no vazio.
     local ToggleIcon = new("ImageLabel", {
         Parent = ToggleButton,
         Size = UDim2.fromScale(1, 1),
         Position = UDim2.fromScale(0, 0),
-        BackgroundTransparency = 1,
+        BackgroundTransparency = CONFIG.IconImage and 1 or 0.25,
+        BackgroundColor3 = CONFIG.IconImage and Color3.new(1, 1, 1) or THEME.Accent,
         BorderSizePixel = 0,
         Image = CONFIG.IconImage or "",
         ImageColor3 = Color3.fromRGB(255, 255, 255),
@@ -551,6 +611,7 @@ local function Build(userConfig)
         ScaleType = Enum.ScaleType.Fit,
         ZIndex = 101,
     })
+    corner(ToggleIcon, 14)
 
     --==============================================
     -- ORBE
@@ -858,13 +919,6 @@ local function Build(userConfig)
     local modelItems = {}
     local BackgroundImageLabel = nil
 
-    local function persistModel(model)
-        if type(writefile) == "function" then
-            ensureFolder()
-            pcall(writefile, MODEL_FILE, model)
-        end
-    end
-
     --==============================================
     -- APLICA ASSETS NA UI
     --==============================================
@@ -872,6 +926,8 @@ local function Build(userConfig)
         if not assets then return end
         if assets.Icon then
             ToggleIcon.Image = assets.Icon
+            ToggleIcon.BackgroundTransparency = 1
+            ToggleIcon.BackgroundColor3 = Color3.new(1, 1, 1)
             CONFIG.IconImage = assets.Icon
         end
         if assets.Background and BackgroundImageLabel then
@@ -884,12 +940,16 @@ local function Build(userConfig)
         end
     end
 
+    -- [FIX] Expor globalmente para o retry do loadInitialAssets conseguir aplicar
+    _G.__SPOOF_UI_APPLY_ASSETS = applyAssetsToUI
+
     local function applyModel(model)
         if MODEL_ASSETS[model] == nil then return end
 
         currentModel = model
         SELECTED_MODEL = model
-        persistModel(model)
+        -- [FIX] Usa a fun??o unificada de persist?ncia
+        persistSelectedModel(model)
 
         local savedModel, savedNonce = readAssetState()
         local assets = nil
@@ -899,6 +959,10 @@ local function Build(userConfig)
             if assets then
                 currentNonce = savedNonce
                 currentDiskModel = savedModel
+            else
+                -- [FIX] disco corrompido -> limpa
+                deleteAssetsForNonce(savedNonce)
+                currentNonce = nil
             end
         end
 
@@ -949,6 +1013,11 @@ local function Build(userConfig)
         end
 
         applyThemeColors()
+
+        -- [FIX] Atualiza o fallback colorido do ToggleIcon com o novo Accent
+        if not CONFIG.IconImage then
+            ToggleIcon.BackgroundColor3 = THEME.Accent
+        end
 
         for _, item in ipairs(modelItems) do
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
@@ -1086,10 +1155,11 @@ local function Build(userConfig)
         })
     end
 
+    -- [FIX] Sempre aplica o modelo inicial (n?o s? se ~= "Isonash"),
+    -- para garantir que o retry de download consiga injetar as imagens
+    -- mesmo quando o selected model for o default.
     task.defer(function()
-        if currentModel ~= "Isonash" then
-            applyModel(currentModel)
-        end
+        applyModel(currentModel)
     end)
 
     --==============================================
@@ -1249,7 +1319,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIA??O DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1716,7 +1786,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURA??ES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
