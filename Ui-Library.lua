@@ -97,7 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "só accent")
+-- Accent por modelo (usado pelos modelos "s? accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -141,12 +141,11 @@ local BASE_THEME = {
 }
 
 --==============================================
--- [FIX] PERSISTÊNCIA ROBUSTA DO MODELO SELECIONADO
+-- PERSIST?NCIA ROBUSTA DO MODELO SELECIONADO
 --==============================================
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
 
--- [FIX] Função única para persistir o modelo (usada em vários lugares)
 local function persistSelectedModel(model)
     if type(writefile) ~= "function" then return false end
     ensureFolder()
@@ -154,8 +153,6 @@ local function persistSelectedModel(model)
     return ok
 end
 
--- [FIX] Lê o modelo salvo; se o arquivo não existir/corromper/inválido,
--- recria com o default para o problema não persistir.
 do
     local loaded = nil
     if type(readfile) == "function" and type(isfile) == "function" then
@@ -174,7 +171,6 @@ do
         SELECTED_MODEL = loaded
     else
         SELECTED_MODEL = "Isonash"
-        -- [FIX] Cria o arquivo já na inicialização
         persistSelectedModel(SELECTED_MODEL)
     end
 end
@@ -200,7 +196,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILITÁRIOS DE ARQUIVO
+-- UTILIT?RIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -305,7 +301,7 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("Não é imagem (HTML)")
+                error("N?o ? imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
@@ -329,25 +325,22 @@ local function downloadAssetsForModel(model)
 end
 
 --==============================================
--- [FIX] CARGA INICIAL DOS ASSETS COM RETRY
+-- CARGA INICIAL DOS ASSETS COM RETRY
 --==============================================
 local function loadInitialAssets()
     local savedModel, savedNonce = readAssetState()
     currentDiskModel = savedModel
     currentNonce = savedNonce
 
-    -- 1) Tenta usar assets do disco se existirem e estiverem íntegros
     if savedModel == SELECTED_MODEL and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
         local fromDisk = readAssetsFromDisk(savedNonce)
         if fromDisk then
             return fromDisk
         end
-        -- [FIX] Assets no disco estão corrompidos -> remove e rebaixa
         deleteAssetsForNonce(savedNonce)
         currentNonce = nil
     end
 
-    -- 2) Baixa do GitHub
     local downloaded = downloadAssetsForModel(SELECTED_MODEL)
     if downloaded then
         currentNonce = downloaded.nonce
@@ -356,7 +349,6 @@ local function loadInitialAssets()
         return downloaded
     end
 
-    -- 3) [FIX] Falhou: agenda retry em background (não deixa a UI sem imagem)
     task.spawn(function()
         for attempt = 1, 5 do
             task.wait(2 * attempt)
@@ -382,7 +374,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILITÁRIOS
+-- UTILIT?RIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -434,7 +426,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSIST?NCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -571,7 +563,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE
+    -- BOT?O FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -593,7 +585,6 @@ local function Build(userConfig)
     local OrbitScale
     local ToggleScale = new("UIScale", { Parent = ToggleButton, Scale = 1 })
 
-    -- [FIX] Fallback visual: se não houver IconImage, mostra fundo colorido
     local ToggleIcon = new("ImageLabel", {
         Parent = ToggleButton,
         Size = UDim2.fromScale(1, 1),
@@ -995,7 +986,6 @@ local function Build(userConfig)
             end)
         end
 
-        -- Paleta
         local override = MODEL_PALETTE_OVERRIDES[model]
         if override then
             for k, v in pairs(override) do THEME[k] = v end
@@ -1308,7 +1298,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIA??O DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1610,13 +1600,11 @@ local function Build(userConfig)
                 TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right,
             })
 
-            -- [FIX] Valor do slider legível por tema:
-            -- Tomoko -> cinza | YoRHa -> preto | demais -> Accent
             local function getSliderValueColor()
                 if SELECTED_MODEL == "Tomoko" then
-                    return Color3.fromRGB(160, 160, 160) -- cinza
+                    return Color3.fromRGB(160, 160, 160)
                 elseif SELECTED_MODEL == "YoRHa" then
-                    return Color3.fromRGB(0, 0, 0)       -- preto
+                    return Color3.fromRGB(0, 0, 0)
                 end
                 return THEME.Accent
             end
@@ -1721,17 +1709,26 @@ local function Build(userConfig)
                 TextColor3 = THEME.Accent, TextSize = 15,
             })
             regColor(arrow, "TextColor3", "Accent")
-            local list = new("Frame", {
+
+            -- [FIX] Lista agora ? ScrollingFrame rol?vel
+            local list = new("ScrollingFrame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 1, 6),
                 BackgroundColor3 = THEME.Background, BorderSizePixel = 0,
                 Visible = false, ZIndex = 10, ClipsDescendants = true,
+                ScrollBarThickness = 4,
+                ScrollBarImageColor3 = THEME.Accent,
+                CanvasSize = UDim2.new(),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                ScrollingDirection = Enum.ScrollingDirection.Y,
+                ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
             })
             corner(list, 8)
             local listStroke = stroke(list, THEME.Stroke)
             padding(list, 6)
             regColor(list, "BackgroundColor3", "Background")
             regColor(listStroke, "Color", "Stroke")
+            regColor(list, "ScrollBarImageColor3", "Accent")
             new("UIListLayout", { Parent = list, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
             for _, opt in ipairs(options) do
                 local item = new("TextButton", {
@@ -1769,7 +1766,10 @@ local function Build(userConfig)
                 open = not open
                 if open then
                     list.Visible = true
-                    local target = math.min(#options * 39 + 12, 225)
+                    list.CanvasPosition = Vector2.new(0, 0)
+                    local MAX_LIST_HEIGHT = 225
+                    local contentHeight = #options * 39 + 12
+                    local target = math.min(contentHeight, MAX_LIST_HEIGHT)
                     tween(list, 0.2, { Size = UDim2.new(1, 0, 0, target) })
                     frame.Size = UDim2.new(1, 0, 0, 78 + target)
                 else
@@ -1787,7 +1787,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURA??ES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
