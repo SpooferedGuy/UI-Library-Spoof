@@ -193,14 +193,13 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- CACHE DE ASSETS (ANTI-CACHE-CORRUPTO)
+-- CACHE DE ASSETS (CORREÇÃO)
 --==============================================
--- Estratégia:
---   1) Bytes persistentes por modelo:  bytes_<model>_<kind>.png
---      (sobrevivem entre sessões; nunca vão direto pro getcustomasset)
---   2) Cópia por sessão:  s<SESSION>_<model>_<kind>.png
---      (caminho único por sessão -> cache miss garantido no getcustomasset)
---   3) Validação por magic bytes PNG antes de aceitar qualquer byte.
+-- Causa raiz do bug: getcustomasset é cacheado por caminho. Se o arquivo
+-- é escrito e getcustomasset é chamado rápido demais, ele retorna uma
+-- string de asset válida mas o render falha silenciosamente (imagem some).
+-- Correção: nonce por sessão (força cache miss) + espera o arquivo estar
+-- realmente disponível no filesystem antes de chamar getcustomasset.
 
 local SESSION_NONCE = tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
 
@@ -208,47 +207,28 @@ local function safeModelName(model)
     return tostring(model):gsub("[^%w]", "_")
 end
 
-local function persistentPath(kind, model)
-    return LIBRARY_FOLDER .. "/bytes_" .. safeModelName(model)
-        .. "_" .. string.lower(kind) .. ".png"
-end
-
-local function sessionPath(kind, model)
-    return LIBRARY_FOLDER .. "/s" .. SESSION_NONCE .. "_" .. safeModelName(model)
-        .. "_" .. string.lower(kind) .. ".png"
+local function assetPath(kind, model)
+    return LIBRARY_FOLDER .. "/" .. safeModelName(model)
+        .. "_" .. string.lower(kind) .. "_" .. SESSION_NONCE .. ".png"
 end
 
 local function looksLikePNG(data)
     if type(data) ~= "string" or #data < 8 then return false end
-    return data:byte(1) == 137
-        and data:byte(2) == 80
-        and data:byte(3) == 78
-        and data:byte(4) == 71
+    return data:byte(1) == 137 and data:byte(2) == 80
+        and data:byte(3) == 78 and data:byte(4) == 71
 end
 
 local function removeFile(path)
-    if type(delfile) ~= "function" or type(isfile) ~= "function" then return end
-    local ok, exists = pcall(isfile, path)
-    if ok and exists then pcall(delfile, path) end
+    if type(delfile) == "function" and type(isfile) == "function" then
+        local ok, exists = pcall(isfile, path)
+        if ok and exists then pcall(delfile, path) end
+    end
 end
 
 local function fileExists(path)
     if type(isfile) ~= "function" then return false end
     local ok, exists = pcall(isfile, path)
     return ok and exists
-end
-
-local function readFile(path)
-    if type(readfile) ~= "function" then return nil end
-    local ok, data = pcall(readfile, path)
-    if not ok or type(data) ~= "string" then return nil end
-    return data
-end
-
-local function writeFile(path, data)
-    if type(writefile) ~= "function" then return false end
-    ensureFolder()
-    return (pcall(writefile, path, data))
 end
 
 local function tryGetCustomAsset(path)
@@ -261,46 +241,24 @@ local function tryGetCustomAsset(path)
     return nil
 end
 
-local function cleanupLegacyFiles()
-    if type(listfiles) ~= "function" or type(delfile) ~= "function" then return end
-    local ok, files = pcall(listfiles, LIBRARY_FOLDER)
-    if not ok or type(files) ~= "table" then return end
-    for _, file in ipairs(files) do
-        local name = tostring(file):match("[^/\\]+$") or tostring(file)
-        if name:match("^icon_%d+_%d+%.png$")
-            or name:match("^background_%d+_%d+%.png$")
-            or name:match("^orbit_%d+_%d+%.png$")
-            or name == "model_asset_state.txt" then
-            pcall(delfile, file)
-        end
-    end
-end
-
-local function cleanupOldSessionFiles()
-    if type(listfiles) ~= "function" or type(delfile) ~= "function" then return end
-    local ok, files = pcall(listfiles, LIBRARY_FOLDER)
-    if not ok or type(files) ~= "table" then return end
-    for _, file in ipairs(files) do
-        local name = tostring(file):match("[^/\\]+$") or tostring(file)
-        if name:sub(1, 1) == "s" then
-            local fileNonce = name:match("^s(%d+_%d+)_")
-            if fileNonce and fileNonce ~= SESSION_NONCE then
-                pcall(delfile, file)
+-- Força o Roblox a "ver" o arquivo novo antes de pedir o asset.
+-- Sem isso, getcustomasset pode retornar asset válido mas o render falha.
+local function waitFileReady(path, timeout)
+    local t0 = os.clock()
+    timeout = timeout or 2
+    while os.clock() - t0 < timeout do
+        if fileExists(path) then
+            local ok, size = pcall(function()
+                return #readfile(path)
+            end)
+            if ok and type(size) == "number" and size > 64 then
+                task.wait(0.05) -- deixa o filesystem flushar
+                return true
             end
         end
+        task.wait(0.05)
     end
-end
-
-cleanupLegacyFiles()
-cleanupOldSessionFiles()
-
---==============================================
--- CARREGAMENTO DE ASSETS
---==============================================
-local function clearSessionForModel(model)
-    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        removeFile(sessionPath(kind, model))
-    end
+    return false
 end
 
 local function loadAssetsForModel(model)
@@ -310,45 +268,37 @@ local function loadAssetsForModel(model)
     local result = {}
 
     for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        local sPath = sessionPath(kind, model)
-        local pPath = persistentPath(kind, model)
+        local path = assetPath(kind, model)
         local asset = nil
 
-        -- 1) Já preparado nesta sessão?
-        asset = tryGetCustomAsset(sPath)
+        -- 1) Já existe nesta sessão?
+        asset = tryGetCustomAsset(path)
 
-        -- 2) Bytes persistentes -> cópia para sessão -> getcustomasset
-        if not asset and fileExists(pPath) then
-            local data = readFile(pPath)
-            if data and looksLikePNG(data) then
-                if writeFile(sPath, data) then
-                    asset = tryGetCustomAsset(sPath)
-                end
-            else
-                -- Byte persistente inválido/corrompido -> limpa
-                removeFile(pPath)
-            end
-        end
-
-        -- 3) Download
+        -- 2) Download
         if not asset then
             local url = modelData[kind]
             local ok, data = pcall(function()
                 local d = game:HttpGet(toRawGithubUrl(url))
-                if not looksLikePNG(d) then error("not a valid PNG") end
+                if not looksLikePNG(d) then error("not PNG") end
                 return d
             end)
             if not ok or not data then
-                clearSessionForModel(model)
                 return nil
             end
 
-            writeFile(pPath, data)
-            writeFile(sPath, data)
+            ensureFolder()
+            local wrote = pcall(writefile, path, data)
+            if not wrote then return nil end
 
-            asset = tryGetCustomAsset(sPath)
+            -- CRÍTICO: espera o arquivo estar realmente disponível
+            if not waitFileReady(path, 2) then
+                removeFile(path)
+                return nil
+            end
+
+            asset = tryGetCustomAsset(path)
             if not asset then
-                clearSessionForModel(model)
+                removeFile(path)
                 return nil
             end
         end
@@ -359,9 +309,6 @@ local function loadAssetsForModel(model)
     return result
 end
 
---==============================================
--- CARGA INICIAL COM RETRY
---==============================================
 local function loadInitialAssets()
     local targetModel = SELECTED_MODEL
     local assets = loadAssetsForModel(targetModel)
@@ -608,8 +555,8 @@ local function Build(userConfig)
         Parent = ToggleButton,
         Size = UDim2.fromScale(1, 1),
         Position = UDim2.fromScale(0, 0),
-        BackgroundTransparency = CONFIG.IconImage and 1 or 0.25,
-        BackgroundColor3 = CONFIG.IconImage and Color3.new(1, 1, 1) or THEME.Accent,
+        BackgroundTransparency = 1,
+        BackgroundColor3 = Color3.new(1, 1, 1),
         BorderSizePixel = 0,
         Image = CONFIG.IconImage or "",
         ImageColor3 = Color3.fromRGB(255, 255, 255),
@@ -933,7 +880,6 @@ local function Build(userConfig)
         if type(assets.Icon) == "string" and #assets.Icon > 0 then
             ToggleIcon.Image = assets.Icon
             ToggleIcon.BackgroundTransparency = 1
-            ToggleIcon.BackgroundColor3 = Color3.new(1, 1, 1)
             CONFIG.IconImage = assets.Icon
         end
         if type(assets.Background) == "string" and #assets.Background > 0 and BackgroundImageLabel then
@@ -979,10 +925,6 @@ local function Build(userConfig)
         end
 
         applyThemeColors()
-
-        if not CONFIG.IconImage then
-            ToggleIcon.BackgroundColor3 = THEME.Accent
-        end
 
         for _, item in ipairs(modelItems) do
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
