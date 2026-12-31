@@ -97,6 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
+-- Accent por modelo (usado pelos modelos "s? accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -106,6 +107,7 @@ local MODEL_ACCENT = {
     YoRHa = Color3.fromRGB(255, 255, 255),
 }
 
+-- Overrides de paleta completa (Tomoko, YoRHa)
 local MODEL_PALETTE_OVERRIDES = {
     Tomoko = {
         Background = Color3.fromRGB(0, 0, 0),
@@ -139,7 +141,7 @@ local BASE_THEME = {
 }
 
 --==============================================
--- PERSISTÊNCIA DO MODELO SELECIONADO
+-- PERSIST?NCIA ROBUSTA DO MODELO SELECIONADO
 --==============================================
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
@@ -147,7 +149,8 @@ local SELECTED_MODEL = "Isonash"
 local function persistSelectedModel(model)
     if type(writefile) ~= "function" then return false end
     ensureFolder()
-    return (pcall(writefile, MODEL_FILE, tostring(model)))
+    local ok = pcall(writefile, MODEL_FILE, tostring(model))
+    return ok
 end
 
 do
@@ -193,35 +196,14 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- CACHE DE ASSETS (CORREÇÃO)
+-- UTILIT?RIOS DE ARQUIVO
 --==============================================
--- Causa raiz do bug: getcustomasset é cacheado por caminho. Se o arquivo
--- é escrito e getcustomasset é chamado rápido demais, ele retorna uma
--- string de asset válida mas o render falha silenciosamente (imagem some).
--- Correção: nonce por sessão (força cache miss) + espera o arquivo estar
--- realmente disponível no filesystem antes de chamar getcustomasset.
-
-local SESSION_NONCE = tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
-
-local function safeModelName(model)
-    return tostring(model):gsub("[^%w]", "_")
-end
-
-local function assetPath(kind, model)
-    return LIBRARY_FOLDER .. "/" .. safeModelName(model)
-        .. "_" .. string.lower(kind) .. "_" .. SESSION_NONCE .. ".png"
-end
-
-local function looksLikePNG(data)
-    if type(data) ~= "string" or #data < 8 then return false end
-    return data:byte(1) == 137 and data:byte(2) == 80
-        and data:byte(3) == 78 and data:byte(4) == 71
-end
-
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
         local ok, exists = pcall(isfile, path)
-        if ok and exists then pcall(delfile, path) end
+        if ok and exists then
+            pcall(delfile, path)
+        end
     end
 end
 
@@ -231,100 +213,154 @@ local function fileExists(path)
     return ok and exists
 end
 
-local function tryGetCustomAsset(path)
-    if type(getcustomasset) ~= "function" then return nil end
-    if not fileExists(path) then return nil end
-    local ok, asset = pcall(getcustomasset, path)
-    if ok and type(asset) == "string" and #asset > 0 then
-        return asset
-    end
-    return nil
+--==============================================
+-- CACHE-BUSTING DE ASSETS
+--==============================================
+local ASSET_STATE_FILE = LIBRARY_FOLDER .. "/model_asset_state.txt"
+local currentNonce = nil
+local currentDiskModel = nil
+
+local function makeNonce()
+    return tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
 end
 
--- Força o Roblox a "ver" o arquivo novo antes de pedir o asset.
--- Sem isso, getcustomasset pode retornar asset válido mas o render falha.
-local function waitFileReady(path, timeout)
-    local t0 = os.clock()
-    timeout = timeout or 2
-    while os.clock() - t0 < timeout do
-        if fileExists(path) then
-            local ok, size = pcall(function()
-                return #readfile(path)
-            end)
-            if ok and type(size) == "number" and size > 64 then
-                task.wait(0.05) -- deixa o filesystem flushar
-                return true
-            end
+local function assetPath(kind, nonce)
+    local fileName = string.lower(kind) .. "_" .. nonce .. ".png"
+    return LIBRARY_FOLDER .. "/" .. fileName
+end
+
+local function readAssetState()
+    if type(readfile) ~= "function" or type(isfile) ~= "function" then
+        return nil, nil
+    end
+    local ok, content = pcall(function()
+        if isfile(ASSET_STATE_FILE) then return readfile(ASSET_STATE_FILE) end
+    end)
+    if not ok or type(content) ~= "string" or content == "" then
+        return nil, nil
+    end
+    local model, nonce = content:match("^([^|]+)|(.+)$")
+    if not model or not nonce then return nil, nil end
+    model = model:gsub("^%s+", ""):gsub("%s+$", "")
+    nonce = nonce:gsub("^%s+", ""):gsub("%s+$", "")
+    return model, nonce
+end
+
+local function writeAssetState(model, nonce)
+    if type(writefile) ~= "function" then return end
+    ensureFolder()
+    pcall(writefile, ASSET_STATE_FILE, tostring(model) .. "|" .. tostring(nonce))
+end
+
+local function deleteAssetsForNonce(nonce)
+    if not nonce or nonce == "" then return end
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        removeFile(assetPath(kind, nonce))
+    end
+end
+
+local function hasAssetsOnDisk(model, nonce)
+    if not model or not nonce then return false end
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        if not fileExists(assetPath(kind, nonce)) then
+            return false
         end
-        task.wait(0.05)
     end
-    return false
+    return true
 end
 
-local function loadAssetsForModel(model)
-    local modelData = MODEL_ASSETS[model]
-    if not modelData then return nil end
+local function readAssetsFromDisk(nonce)
+    if not nonce then return nil end
+    if type(getcustomasset) ~= "function" then return nil end
+    local out = {}
+    for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
+        local path = assetPath(kind, nonce)
+        if not fileExists(path) then return nil end
+        local ok, asset = pcall(getcustomasset, path)
+        if not ok or not asset then return nil end
+        out[kind] = asset
+    end
+    return out
+end
 
-    local result = {}
+local function downloadAssetsForModel(model)
+    local assets = MODEL_ASSETS[model]
+    if not assets then return nil end
+
+    local nonce = makeNonce()
+    local result = { nonce = nonce }
+    local allOk = true
 
     for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
-        local path = assetPath(kind, model)
-        local asset = nil
+        local url = assets[kind]
+        local path = assetPath(kind, nonce)
 
-        -- 1) Já existe nesta sessão?
-        asset = tryGetCustomAsset(path)
-
-        -- 2) Download
-        if not asset then
-            local url = modelData[kind]
-            local ok, data = pcall(function()
-                local d = game:HttpGet(toRawGithubUrl(url))
-                if not looksLikePNG(d) then error("not PNG") end
-                return d
-            end)
-            if not ok or not data then
-                return nil
+        local ok, asset = pcall(function()
+            local dados = game:HttpGet(toRawGithubUrl(url))
+            if type(dados) ~= "string" or #dados == 0 then
+                error("Download vazio")
             end
-
+            if dados:sub(1, 1) == "<" then
+                error("N?o ? imagem (HTML)")
+            end
             ensureFolder()
-            local wrote = pcall(writefile, path, data)
-            if not wrote then return nil end
+            writefile(path, dados)
+            return getcustomasset(path)
+        end)
 
-            -- CRÍTICO: espera o arquivo estar realmente disponível
-            if not waitFileReady(path, 2) then
-                removeFile(path)
-                return nil
-            end
-
-            asset = tryGetCustomAsset(path)
-            if not asset then
-                removeFile(path)
-                return nil
-            end
+        if ok and asset then
+            result[kind] = asset
+        else
+            allOk = false
         end
-
-        result[kind] = asset
     end
 
+    if not allOk then
+        deleteAssetsForNonce(nonce)
+        return nil
+    end
+
+    writeAssetState(model, nonce)
     return result
 end
 
+--==============================================
+-- CARGA INICIAL DOS ASSETS COM RETRY
+--==============================================
 local function loadInitialAssets()
-    local targetModel = SELECTED_MODEL
-    local assets = loadAssetsForModel(targetModel)
-    if assets then return assets end
+    local savedModel, savedNonce = readAssetState()
+    currentDiskModel = savedModel
+    currentNonce = savedNonce
+
+    if savedModel == SELECTED_MODEL and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
+        local fromDisk = readAssetsFromDisk(savedNonce)
+        if fromDisk then
+            return fromDisk
+        end
+        deleteAssetsForNonce(savedNonce)
+        currentNonce = nil
+    end
+
+    local downloaded = downloadAssetsForModel(SELECTED_MODEL)
+    if downloaded then
+        currentNonce = downloaded.nonce
+        currentDiskModel = SELECTED_MODEL
+        persistSelectedModel(SELECTED_MODEL)
+        return downloaded
+    end
 
     task.spawn(function()
         for attempt = 1, 5 do
             task.wait(2 * attempt)
-            if SELECTED_MODEL == targetModel then
-                local retry = loadAssetsForModel(targetModel)
-                if retry then
-                    if _G.__SPOOF_UI_APPLY_ASSETS then
-                        pcall(_G.__SPOOF_UI_APPLY_ASSETS, retry)
-                    end
-                    return
+            local retry = downloadAssetsForModel(SELECTED_MODEL)
+            if retry then
+                currentNonce = retry.nonce
+                currentDiskModel = SELECTED_MODEL
+                persistSelectedModel(SELECTED_MODEL)
+                if _G.__SPOOF_UI_APPLY_ASSETS then
+                    pcall(_G.__SPOOF_UI_APPLY_ASSETS, retry)
                 end
+                return
             end
         end
     end)
@@ -333,14 +369,12 @@ local function loadInitialAssets()
 end
 
 local initialAssets = loadInitialAssets()
-if initialAssets then
-    DEFAULT_CONFIG.IconImage = initialAssets.Icon
-    DEFAULT_CONFIG.BackgroundImage = initialAssets.Background
-    DEFAULT_CONFIG.OrbitImage = initialAssets.Orbit
-end
+DEFAULT_CONFIG.IconImage = initialAssets and initialAssets.Icon or nil
+DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or nil
+DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILITÁRIOS
+-- UTILIT?RIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -392,7 +426,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSISTÊNCIA DE CONFIG
+-- PERSIST?NCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -529,7 +563,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOTÃO FLUTUANTE
+    -- BOT?O FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -555,8 +589,8 @@ local function Build(userConfig)
         Parent = ToggleButton,
         Size = UDim2.fromScale(1, 1),
         Position = UDim2.fromScale(0, 0),
-        BackgroundTransparency = 1,
-        BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = CONFIG.IconImage and 1 or 0.25,
+        BackgroundColor3 = CONFIG.IconImage and Color3.new(1, 1, 1) or THEME.Accent,
         BorderSizePixel = 0,
         Image = CONFIG.IconImage or "",
         ImageColor3 = Color3.fromRGB(255, 255, 255),
@@ -877,16 +911,17 @@ local function Build(userConfig)
     --==============================================
     local function applyAssetsToUI(assets)
         if not assets then return end
-        if type(assets.Icon) == "string" and #assets.Icon > 0 then
+        if assets.Icon then
             ToggleIcon.Image = assets.Icon
             ToggleIcon.BackgroundTransparency = 1
+            ToggleIcon.BackgroundColor3 = Color3.new(1, 1, 1)
             CONFIG.IconImage = assets.Icon
         end
-        if type(assets.Background) == "string" and #assets.Background > 0 and BackgroundImageLabel then
+        if assets.Background and BackgroundImageLabel then
             BackgroundImageLabel.Image = assets.Background
             CONFIG.BackgroundImage = assets.Background
         end
-        if type(assets.Orbit) == "string" and #assets.Orbit > 0 and OrbitImageLabel then
+        if assets.Orbit and OrbitImageLabel then
             OrbitImageLabel.Image = assets.Orbit
             CONFIG.OrbitImage = assets.Orbit
         end
@@ -901,14 +936,50 @@ local function Build(userConfig)
         SELECTED_MODEL = model
         persistSelectedModel(model)
 
-        local assets = loadAssetsForModel(model)
-        if assets then
-            applyAssetsToUI(assets)
-        else
+        local savedModel, savedNonce = readAssetState()
+        local assets = nil
+
+        if savedModel == model and savedNonce and hasAssetsOnDisk(savedModel, savedNonce) then
+            assets = readAssetsFromDisk(savedNonce)
+            if assets then
+                currentNonce = savedNonce
+                currentDiskModel = savedModel
+            else
+                deleteAssetsForNonce(savedNonce)
+                currentNonce = nil
+            end
+        end
+
+        if not assets then
+            local downloaded = downloadAssetsForModel(model)
+            if downloaded then
+                local oldNonce = currentNonce
+                if oldNonce and oldNonce ~= downloaded.nonce then
+                    task.spawn(function()
+                        deleteAssetsForNonce(oldNonce)
+                    end)
+                end
+                currentNonce = downloaded.nonce
+                currentDiskModel = model
+                assets = downloaded
+            end
+        end
+
+        applyAssetsToUI(assets)
+
+        if not assets then
             task.delay(1.5, function()
                 if currentModel == model then
-                    local retry = loadAssetsForModel(model)
+                    local retry = downloadAssetsForModel(model)
                     if retry then
+                        local oldNonce = currentNonce
+                        if oldNonce and oldNonce ~= retry.nonce then
+                            task.spawn(function()
+                                deleteAssetsForNonce(oldNonce)
+                            end)
+                        end
+                        currentNonce = retry.nonce
+                        currentDiskModel = model
                         applyAssetsToUI(retry)
                     end
                 end
@@ -925,6 +996,10 @@ local function Build(userConfig)
         end
 
         applyThemeColors()
+
+        if not CONFIG.IconImage then
+            ToggleIcon.BackgroundColor3 = THEME.Accent
+        end
 
         for _, item in ipairs(modelItems) do
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
@@ -1223,7 +1298,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIAÇÃO DE ABAS
+    -- CRIA??O DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1635,6 +1710,7 @@ local function Build(userConfig)
             })
             regColor(arrow, "TextColor3", "Accent")
 
+            -- [FIX] Lista agora ? ScrollingFrame rol?vel
             local list = new("ScrollingFrame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 1, 6),
@@ -1711,7 +1787,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURAÇÕES / PERFIS
+    -- ABA DE CONFIGURA??ES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
