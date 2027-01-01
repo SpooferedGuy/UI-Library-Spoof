@@ -97,7 +97,7 @@ local MODEL_ASSETS = {
     },
 }
 
--- Accent por modelo (usado pelos modelos "s? accent")
+-- Accent por modelo (usado pelos modelos "só accent")
 local MODEL_ACCENT = {
     Isonash = Color3.fromRGB(220, 50, 50),
     Malfoid = Color3.fromRGB(35, 190, 85),
@@ -141,7 +141,7 @@ local BASE_THEME = {
 }
 
 --==============================================
--- PERSIST?NCIA ROBUSTA DO MODELO SELECIONADO
+-- PERSISTÊNCIA ROBUSTA DO MODELO SELECIONADO
 --==============================================
 local MODEL_FILE = LIBRARY_FOLDER .. "/selected_model.txt"
 local SELECTED_MODEL = "Isonash"
@@ -196,7 +196,7 @@ local function toRawGithubUrl(url)
 end
 
 --==============================================
--- UTILIT?RIOS DE ARQUIVO
+-- UTILITÁRIOS DE ARQUIVO
 --==============================================
 local function removeFile(path)
     if type(delfile) == "function" and type(isfile) == "function" then
@@ -219,6 +219,8 @@ end
 local ASSET_STATE_FILE = LIBRARY_FOLDER .. "/model_asset_state.txt"
 local currentNonce = nil
 local currentDiskModel = nil
+-- [FIX] Flag para o Build esperar o retry do loadInitialAssets terminar
+local initialAssetsPending = false
 
 local function makeNonce()
     return tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
@@ -269,6 +271,7 @@ local function hasAssetsOnDisk(model, nonce)
     return true
 end
 
+-- [FIX] Retry curto no getcustomasset (pode falhar na 1ª chamada após writefile)
 local function readAssetsFromDisk(nonce)
     if not nonce then return nil end
     if type(getcustomasset) ~= "function" then return nil end
@@ -276,7 +279,12 @@ local function readAssetsFromDisk(nonce)
     for _, kind in ipairs({"Icon", "Background", "Orbit"}) do
         local path = assetPath(kind, nonce)
         if not fileExists(path) then return nil end
-        local ok, asset = pcall(getcustomasset, path)
+        local ok, asset = false, nil
+        for attempt = 1, 3 do
+            ok, asset = pcall(getcustomasset, path)
+            if ok and asset then break end
+            task.wait(0.1 * attempt)
+        end
         if not ok or not asset then return nil end
         out[kind] = asset
     end
@@ -301,11 +309,19 @@ local function downloadAssetsForModel(model)
                 error("Download vazio")
             end
             if dados:sub(1, 1) == "<" then
-                error("N?o ? imagem (HTML)")
+                error("Não é imagem (HTML)")
             end
             ensureFolder()
             writefile(path, dados)
-            return getcustomasset(path)
+            -- [FIX] getcustomasset com retry curto
+            local asset2 = nil
+            for attempt = 1, 3 do
+                local ok2, a2 = pcall(getcustomasset, path)
+                if ok2 and a2 then asset2 = a2; break end
+                task.wait(0.1 * attempt)
+            end
+            if not asset2 then error("getcustomasset falhou") end
+            return asset2
         end)
 
         if ok and asset then
@@ -337,8 +353,11 @@ local function loadInitialAssets()
         if fromDisk then
             return fromDisk
         end
-        deleteAssetsForNonce(savedNonce)
-        currentNonce = nil
+        -- [FIX] Só deleta se o arquivo realmente não existe (evita race do getcustomasset)
+        if not hasAssetsOnDisk(savedModel, savedNonce) then
+            deleteAssetsForNonce(savedNonce)
+            currentNonce = nil
+        end
     end
 
     local downloaded = downloadAssetsForModel(SELECTED_MODEL)
@@ -349,6 +368,8 @@ local function loadInitialAssets()
         return downloaded
     end
 
+    -- [FIX] Marca pending antes de agendar retry
+    initialAssetsPending = true
     task.spawn(function()
         for attempt = 1, 5 do
             task.wait(2 * attempt)
@@ -360,9 +381,11 @@ local function loadInitialAssets()
                 if _G.__SPOOF_UI_APPLY_ASSETS then
                     pcall(_G.__SPOOF_UI_APPLY_ASSETS, retry)
                 end
+                initialAssetsPending = false
                 return
             end
         end
+        initialAssetsPending = false
     end)
 
     return nil
@@ -374,7 +397,7 @@ DEFAULT_CONFIG.BackgroundImage = initialAssets and initialAssets.Background or n
 DEFAULT_CONFIG.OrbitImage = initialAssets and initialAssets.Orbit or nil
 
 --==============================================
--- UTILIT?RIOS
+-- UTILITÁRIOS
 --==============================================
 local function new(class, props)
     local inst = Instance.new(class)
@@ -426,7 +449,7 @@ local function merge(base, override)
 end
 
 --==============================================
--- PERSIST?NCIA DE CONFIG
+-- PERSISTÊNCIA DE CONFIG
 --==============================================
 local function jsonEncode(data)
     local ok, result = pcall(function()
@@ -484,6 +507,8 @@ local function Build(userConfig)
     local RuntimeConfig = {}
     local ControlRegistry = {}
     local ApplyingProfile = false
+    -- [FIX] Evita applyModel concorrente
+    local applyModelInProgress = false
 
     local ProfileData = loadSavedConfig(ProfileFileName)
     if type(ProfileData.Profiles) ~= "table" then ProfileData.Profiles = {} end
@@ -563,7 +588,7 @@ local function Build(userConfig)
     })
 
     --==============================================
-    -- BOT?O FLUTUANTE
+    -- BOTÃO FLUTUANTE
     --==============================================
     local TOGGLE_W = tonumber(CONFIG.ToggleButtonWidth)  or 115
     local TOGGLE_H = tonumber(CONFIG.ToggleButtonHeight) or 109
@@ -919,6 +944,7 @@ local function Build(userConfig)
         end
         if assets.Background and BackgroundImageLabel then
             BackgroundImageLabel.Image = assets.Background
+            BackgroundImageLabel.ImageTransparency = 0.7
             CONFIG.BackgroundImage = assets.Background
         end
         if assets.Orbit and OrbitImageLabel then
@@ -931,6 +957,9 @@ local function Build(userConfig)
 
     local function applyModel(model)
         if MODEL_ASSETS[model] == nil then return end
+        -- [FIX] Evita execução concorrente
+        if applyModelInProgress then return end
+        applyModelInProgress = true
 
         currentModel = model
         SELECTED_MODEL = model
@@ -945,23 +974,45 @@ local function Build(userConfig)
                 currentNonce = savedNonce
                 currentDiskModel = savedModel
             else
-                deleteAssetsForNonce(savedNonce)
-                currentNonce = nil
+                -- [FIX] Só deleta se realmente não existe no disco
+                if not hasAssetsOnDisk(savedModel, savedNonce) then
+                    deleteAssetsForNonce(savedNonce)
+                    currentNonce = nil
+                end
             end
         end
 
         if not assets then
-            local downloaded = downloadAssetsForModel(model)
-            if downloaded then
-                local oldNonce = currentNonce
-                if oldNonce and oldNonce ~= downloaded.nonce then
-                    task.spawn(function()
-                        deleteAssetsForNonce(oldNonce)
-                    end)
+            -- [FIX] Só baixa se o disco não tem os arquivos
+            local savedModel2, savedNonce2 = readAssetState()
+            local diskHas = savedModel2 == model and savedNonce2 and hasAssetsOnDisk(savedModel2, savedNonce2)
+            if not diskHas then
+                local downloaded = downloadAssetsForModel(model)
+                if downloaded then
+                    local oldNonce = currentNonce
+                    if oldNonce and oldNonce ~= downloaded.nonce then
+                        task.spawn(function()
+                            deleteAssetsForNonce(oldNonce)
+                        end)
+                    end
+                    currentNonce = downloaded.nonce
+                    currentDiskModel = model
+                    assets = downloaded
                 end
-                currentNonce = downloaded.nonce
-                currentDiskModel = model
-                assets = downloaded
+            else
+                -- [FIX] Arquivos existem no disco mas getcustomasset falhou: retry de leitura
+                task.defer(function()
+                    task.wait(0.2)
+                    local retryRead = readAssetsFromDisk(savedNonce2)
+                    if retryRead then
+                        currentNonce = savedNonce2
+                        currentDiskModel = model
+                        applyAssetsToUI(retryRead)
+                        if currentModel == model then
+                            applyThemeColors()
+                        end
+                    end
+                end)
             end
         end
 
@@ -1004,6 +1055,8 @@ local function Build(userConfig)
         for _, item in ipairs(modelItems) do
             item.BackgroundTransparency = (item.Name == model) and 0 or 1
         end
+
+        applyModelInProgress = false
     end
 
     for _, modelName in ipairs(MODEL_ORDER) do
@@ -1122,22 +1175,29 @@ local function Build(userConfig)
         ZIndex = 0,
     })
 
-    if CONFIG.BackgroundImage then
-        BackgroundImageLabel = new("ImageLabel", {
-            Parent = Container,
-            Size = UDim2.fromOffset(750, 450),
-            Position = UDim2.new(0.5, 0, 0, 0),
-            AnchorPoint = Vector2.new(0.5, 0),
-            BackgroundTransparency = 1,
-            Image = CONFIG.BackgroundImage,
-            ImageTransparency = 0.7,
-            ScaleType = Enum.ScaleType.Stretch,
-            ZIndex = 10,
-            Active = false,
-        })
-    end
+    -- [FIX] SEMPRE cria o BackgroundImageLabel, mesmo sem imagem ainda
+    BackgroundImageLabel = new("ImageLabel", {
+        Parent = Container,
+        Size = UDim2.fromOffset(750, 450),
+        Position = UDim2.new(0.5, 0, 0, 0),
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundTransparency = 1,
+        Image = CONFIG.BackgroundImage or "",
+        ImageTransparency = CONFIG.BackgroundImage and 0.7 or 1,
+        ScaleType = Enum.ScaleType.Stretch,
+        ZIndex = 10,
+        Active = false,
+    })
 
+    -- [FIX] Espera o retry do loadInitialAssets terminar antes de aplicar o modelo
     task.defer(function()
+        if initialAssetsPending then
+            local waited = 0
+            while initialAssetsPending and waited < 30 do
+                task.wait(0.5)
+                waited += 0.5
+            end
+        end
         applyModel(currentModel)
     end)
 
@@ -1298,7 +1358,7 @@ local function Build(userConfig)
     end)
 
     --==============================================
-    -- CRIA??O DE ABAS
+    -- CRIAÇÃO DE ABAS
     --==============================================
     local function CreateTab(name)
         local isActive = false
@@ -1710,7 +1770,6 @@ local function Build(userConfig)
             })
             regColor(arrow, "TextColor3", "Accent")
 
-            -- [FIX] Lista agora ? ScrollingFrame rol?vel
             local list = new("ScrollingFrame", {
                 Parent = frame, Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 1, 6),
@@ -1787,7 +1846,7 @@ local function Build(userConfig)
     end
 
     --==============================================
-    -- ABA DE CONFIGURA??ES / PERFIS
+    -- ABA DE CONFIGURAÇÕES / PERFIS
     --==============================================
     local SettingsAPI = CreateTab("Settings")
     local SettingsTab = Tabs[#Tabs]
